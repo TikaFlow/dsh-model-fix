@@ -45,7 +45,7 @@
 
 ## cordis.patch.yml 的 id ↔ 命名空间
 
-命名空间 = patch 条目 id（`EntryOptions{ id }` → `import(name)` → `registry.plugin(plugin, config, …)`）；settings 侧只读 `entry.fiber.config`。登记门槛：fiber 未 ACTIVE 或 schema 为 undefined 的 entry 被跳过 ⇒ 命名空间晚于插件 `apply`（`src/migrate.ts` 有界轮询的原因）。
+命名空间 = patch 条目 id（`EntryOptions{ id }` → `import(name)` → `registry.plugin(plugin, config, …)`）；settings 侧只读 `entry.fiber.config`。登记门槛：fiber 未 ACTIVE 或 schema 为 undefined 的 entry 被跳过 ⇒ 命名空间晚于插件 `apply`（`src/migrate.ts` 与 `src/restore.ts` 有界轮询的原因）。
 
 ## 装载与 HMR 契约
 

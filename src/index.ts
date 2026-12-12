@@ -10,7 +10,7 @@ import { cancelRefreshRetry, refreshIfStale } from '@/refresh'
 import { installRpc } from '@/rpc'
 import { fix } from '@/fix'
 import { updateMemory } from '@/memory'
-import { isIgnoreAll } from '@/guard'
+import { isFiberAlive, isIgnoreAll } from '@/guard'
 import { captureBackup } from '@/restore'
 import { restoreProbeBackup } from '@/probe-backup'
 import { installSubagentFollowParent } from '@/subagent'
@@ -107,14 +107,14 @@ function runStartupChain(ctx: Context): void {
 }
 
 /** 入口：单一编排体（备份 → 配置源与段变更接线 → RPC → 启动链） */
-export function apply(ctx: Context, config?: unknown): void {
+export async function apply(ctx: Context, config?: unknown): Promise<void> {
+    await captureBackup(ctx)
+    if (!isFiberAlive(ctx)) return
     // hmr 事务感知：子 fiber 注入 hmr 执行上下文
     ctx.inject(['hmr'], (child) => {
         setHmrExecuting((child.get('hmr') as { executing?: unknown } | undefined)?.executing)
     })
     ctx.effect(function* () {
-        // 备份仅此一次且必须早于一切写回（接线即起异步 fix）
-        captureBackup(ctx)
         // 配置源取 apply 第二参的实时引用（.get() 须在工厂内每次读）；段变更按 ns 分流
         setConfigSource(() => resolveConfig(readVolatile(config)))
         ctx.on('settings/document-updated', (ns) => {

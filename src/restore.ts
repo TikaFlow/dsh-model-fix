@@ -7,17 +7,31 @@ import { stripEmptyFields } from '@/empty'
 import { descriptorOf } from '@/section'
 import { errorText } from '@/shared/errors'
 import { guardedWritebackApi } from '@/writeback'
+import { isFiberAlive } from '@/guard'
 
 /** 启动时捕获的 `llm-pi-ai` providers 段深拷贝（仅存内存，重启即重建；恢复只回退到本备份） */
 let backup: Record<string, unknown> | undefined
 
-/** 捕获启动备份（只允许在 apply 最顶部调一次——晚于写回的补捕会把填充过的内容当原值恢复，比没有更危险；
- * 取不到仅告警，该次运行恢复时显式报错；重复 apply 不覆盖首启动备份） */
-export function captureBackup(ctx: Context): void {
+const BACKUP_POLL_MS = 50
+const BACKUP_WAIT_MS = 2000
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+export async function captureBackup(ctx: Context): Promise<void> {
     if (backup !== undefined) return
     try {
-        const apiDescriptor = descriptorOf(ctx, API_NS)
-        const providers = providersOf(apiDescriptor?.user)
+        let apiDescriptor = descriptorOf(ctx, API_NS)
+        let waited = 0
+        while (!apiDescriptor) {
+            if (waited >= BACKUP_WAIT_MS) {
+                ctx.logger.warn(`${PLUGIN_NAME}: 等待 ${API_NS} 命名空间注册超时（${BACKUP_WAIT_MS}ms），本次运行「恢复备份」不可用`)
+                return
+            }
+            await sleep(BACKUP_POLL_MS)
+            waited += BACKUP_POLL_MS
+            if (!isFiberAlive(ctx)) return
+            apiDescriptor = descriptorOf(ctx, API_NS)
+        }
+        const providers = providersOf(apiDescriptor.user)
         if (!providers) {
             ctx.logger.warn(`${PLUGIN_NAME}: 未能捕获启动时备份（${API_NS} 不可读或无 providers 段），本次运行「恢复备份」不可用`)
             return
@@ -84,7 +98,7 @@ export function planRestore(
 /** 恢复备份（语义见 planRestore）：全程持事件流守卫；返回回退与复活的模型数，写失败先告警再抛出 */
 export async function restoreModels(ctx: Context): Promise<number> {
     // 备份缺失必须显式失败：回 0 会被显示成「已恢复 0 个模型」，与「确无可恢复」无法区分
-    if (backup === undefined) throw new Error(`${PLUGIN_NAME}: 启动时未捕获到备份，本次运行无法恢复`)
+    if (backup === undefined) throw new Error(`启动时未捕获到备份，本次运行无法恢复`)
     const { changed } = await guardedWritebackApi(ctx, {
         label: '恢复备份',
         unreadableProviders: () => {
