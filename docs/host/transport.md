@@ -5,8 +5,10 @@
 ## connection：RPC channel 与进度流
 
 - `ctx.get('connection')`（`HostConnectionService`）。connection 的 `inject` 只有 `['credentials']`、**不含 `webServer`** ⇒ 本仓必须同时 inject `['connection','webServer']`（`src/rpc.ts`），不能走宿主 `connection.rpc.handle`（它在 connection 服务 ctx 上求值 `owner.webServer`，必抛）。
-- `HostConnectionHandle` 中本仓只读 `requestRejection` 与 `fetch`。
-- `requestRejection` 返回 `401 | 403 | undefined`（先 Host/Origin 围栏再浏览器认证）；宿主拒绝时响应体逐字 `unauthorized` / `forbidden`，`src/rpc-route.ts` 围栏段照抄。
+- `HostConnectionHandle` 中本仓只读 `admit` 与 `fetch`。
+- `admit(request)` 返回 `PeerAdmission = { peer } | { rejection: 401 | 403 | 503 }`（先 Host/Origin 围栏再浏览器认证）；宿主拒绝时响应体逐字 `unauthorized` / `forbidden` / `authentication unavailable`，`src/rpc-route.ts` 围栏段照抄。
+- `requestRejection` 于 `0.2.3-alpha.1` 移除（升级指引 `v0.2.2-rc.2/connection-page-peer` 的时点不准）；`admit` 自 `0.2.1-rc.2` 签名未变，故不分版。
+- `0.2.3-alpha.1` 起宿主已在 `webserver/authorize` 准入，handler 内二次 `admit` 抛错即按已准入继续 ⇒ 该调用须 try/catch；WebServer 对 handler 抛错一律兜底成裸 400（空 body）。
 - `connection.fetch.register(route)`：`path` 须 `/api` 下绝对路径，重复注册抛，返回**异步 disposer**；`buffered` 请求体受宿主 JSON 体上限约束。回调收到标准 WHATWG `Request`；**`request.signal` 在客户端断开时 abort**（挂在 `res` 的 `close` 而非 `req`——`req.close` 请求体读完即触发，会把刚开的流掐掉）。
 - RPC 信封（本仓在 `src/rpc-route.ts` 手搓）：`ClientRequest{ type:'client-request'; rpcId; method; payload }`、`ServerResponse{ type:'server-response'; rpcId; result }`、`ConnectionRpcResult<T> = { ok:true; value } | { ok:false; error: { code; message; details } }`。`rpcId` 是本仓自复刻哨兵 `invalid-request`（非宿主常量）；错误码与路由常量见 `literals.md`。
 - 浏览器侧 `rpc.call(channel, endpoint, payload, signal?)` 把 channel+endpoint 拼成**文档相对**路径 POST；非 2xx 抛 `transport failure`、rpcId 不符抛 `rpcId mismatch`（卡片把 reject 与 `ok:false` 同路处理）。`signal` 只作用于这一次 fetch：中止即 reject 但 handler 照跑完，故写回端点按 `WRITEBACK_MS` 只解卡片占用态。

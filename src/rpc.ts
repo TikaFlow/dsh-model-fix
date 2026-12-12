@@ -73,7 +73,7 @@ function handleCatalogFreshness(): ConnectionRpcResult<unknown> {
 export function installRpc(ctx: Context): void {
     // 子 fiber 声明 connection + webServer；无 webServer 的 profile（如 headless）下子 fiber 不启动，其余功能不受影响
     ctx.inject(['connection', 'webServer'], (rpcCtx) => {
-        const connection = rpcCtx.get('connection') as Pick<HostConnectionService, 'requestRejection' | 'fetch'>
+        const connection = rpcCtx.get('connection') as Pick<HostConnectionService, 'admit' | 'fetch'>
         const webServer = rpcCtx.get('webServer') as WebServer
         rpcCtx.effect(function* () {
             const channel = `/${PLUGIN_NS}`

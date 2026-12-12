@@ -14,7 +14,7 @@
 | `@deepseek-ai/dsh-llm` | `LlmRuntime`、`ReasoningEffortId`、`StreamChunk`、`LlmResolvedModelInfo` | type-only | `probe-engine.ts`、`verify.ts`、`probe.ts`、`effort-name.ts`；`src/rpc.ts` 另有合并导入 |
 | `@deepseek-ai/dsh-llm` | `LlmCallConfig` / `LlmCallConfigAdapterDefaults` / `ReasoningEffortId` | type-only | `src/subagent.ts`（**必须包根**：`/types` 子路径不含 `LlmCallConfig`） |
 | `@deepseek-ai/dsh-llm/types` | `LlmFailure` | type-only | `probe-verdict.ts`、`probe-engine.ts`（**只在 `/types`**，包根未再导出） |
-| `@deepseek-ai/dsh-client-connection` | `ConnectionRpcResult`、`HostConnectionService`、`ConnectionRequestRejection` | type-only | `rpc.ts`、`rpc-route.ts`、`rpc-carrier.ts`、`card.tsx` |
+| `@deepseek-ai/dsh-client-connection` | `ConnectionRpcResult`、`ConnectionTrustRequest`、`HostConnectionService`、`PeerAdmission` | type-only | `rpc.ts`、`rpc-route.ts`、`rpc-carrier.ts`、`card.tsx` |
 | `@deepseek-ai/dsh-host-webserver` | `WebServer` | type-only | `src/rpc.ts` |
 | `node:http` | `IncomingMessage`、`ServerResponse` | type-only | `src/rpc-route.ts` |
 

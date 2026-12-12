@@ -3,9 +3,10 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type {
-    ConnectionRequestRejection,
     ConnectionRpcResult,
+    ConnectionTrustRequest,
     HostConnectionService,
+    PeerAdmission,
 } from '@deepseek-ai/dsh-client-connection'
 
 /** endpoint 段名允许的字符（宿主 ENDPOINT_SEGMENT_PATTERN 的字面复制） */
@@ -46,7 +47,7 @@ export function envelopeRpcId(value: unknown): string {
 
 /** 构造本 channel 的前缀路由处理器（围栏 → 方法/类型校验 → 读体 → 切端点 → 解信封与校验 method → 调 handler → 回信封） */
 export function createChannelRoute(
-    connection: Pick<HostConnectionService, 'requestRejection'>,
+    connection: Pick<HostConnectionService, 'admit'>,
     channel: string,
     handler: EndpointHandler,
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
@@ -58,12 +59,16 @@ export function createChannelRoute(
         respond(res, 200, JSON.stringify(serverResponse(rpcId, { ok: false, error: { code: 'gateway/bad-request', message, details: {} } })))
     }
     return async (req, res) => {
-        // 与宿主 /api 路由同一把围栏：非受信来源 403、浏览器会话未认证 401
-        const rejection: ConnectionRequestRejection = connection.requestRejection(req)
-        if (rejection !== undefined) {
-            res.writeHead(rejection)
-            res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
-            return
+        try {
+            const admission: PeerAdmission = connection.admit(req as ConnectionTrustRequest)
+            if ('rejection' in admission) {
+                const status: number = admission.rejection
+                res.writeHead(status)
+                res.end(status === 401 ? 'unauthorized' : status === 503 ? 'authentication unavailable' : 'forbidden')
+                return
+            }
+        } catch {
+            // 宿主已在 handler 前准入，此处二次 admit 抛错即视为已准入，不可冒泡成裸 400
         }
         if (req.method !== 'POST') {
             res.writeHead(404)

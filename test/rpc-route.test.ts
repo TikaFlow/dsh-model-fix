@@ -78,20 +78,32 @@ export async function run(): Promise<void> {
 
     // ---------- createChannelRoute ----------
     const okHandler = async (endpoint: string, payload: unknown): Promise<ConnectionRpcResult<unknown>> => ({ ok: true, value: { endpoint, payload } })
-    const routeWith = (rejection: 401 | 403 | undefined, handler = okHandler) => createChannelRoute({ requestRejection: () => rejection }, CHANNEL, handler)
+    // 503 是新版拒绝码，devDep 基线类型不含，故桩的返回面按 unknown 断言注入
+    const routeWith = (rejection: 401 | 403 | 503 | undefined, handler = okHandler) =>
+        createChannelRoute({
+            admit: () => (rejection === undefined ? { peer: {} } : { rejection }) as never,
+        }, CHANNEL, handler)
 
-    const runRoute = async (rejection: 401 | 403 | undefined, init: Parameters<typeof fakeRequest>[0], handler?: typeof okHandler) => {
+    const runRoute = async (rejection: 401 | 403 | 503 | undefined, init: Parameters<typeof fakeRequest>[0], handler?: typeof okHandler) => {
         const res = fakeResponse()
         await routeWith(rejection, handler)(fakeRequest(init), res)
         return res
     }
 
-    // 围栏：与宿主 /api 同源，非受信 403、未认证 401，且不触碰端点
+    // 围栏：与宿主 /api 同源，非受信 403、未认证 401、准入不可用 503
     const forbidden = await runRoute(403, {})
     check('围栏 403 时拒答且不派发端点', forbidden.status === 403 && forbidden.body === 'forbidden')
     const unauthorized = await runRoute(401, {})
     check('围栏 401 时回 unauthorized', unauthorized.status === 401 && unauthorized.body === 'unauthorized')
-
+    const unavailable = await runRoute(503, {})
+    check('围栏 503 时回 authentication unavailable', unavailable.status === 503 && unavailable.body === 'authentication unavailable')
+    const admitted = await runRoute(undefined, { body: envelope('r1', 'forceUpdate') })
+    check('admit 放行时端点正常派发', admitted.status === 200)
+    const throwingAdmit = createChannelRoute({ admit: () => { throw new Error('second admission failed') } }, CHANNEL, okHandler)
+    const fallbackRes = fakeResponse()
+    await throwingAdmit(fakeRequest({ body: envelope('r2', 'forceUpdate') }), fallbackRes)
+    check('admit 抛错时仍正常派发端点', fallbackRes.status === 200
+        && stable(JSON.parse(fallbackRes.body ?? '')) === stable(serverResponse('r2', { ok: true, value: { endpoint: 'forceUpdate', payload: {} } })), fallbackRes.body)
     // 传输层前置校验（镜像宿主 rpcFetchHandler 的状态码）
     check('非 POST 回 404', (await runRoute(undefined, { method: 'GET' })).status === 404)
     check('content-type 非 json 回 415', (await runRoute(undefined, { contentType: 'text/plain' })).status === 415)
