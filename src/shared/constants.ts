@@ -48,6 +48,9 @@ export const ENDPOINT_REPORT_LOCALE = 'reportLocale'
 /** 卡片启动时读取模型目录新鲜度的 endpoint 名 */
 export const ENDPOINT_CATALOG_FRESHNESS = 'catalogFreshness'
 
+/** 宿主「允许 Agent 为子智能体选择模型」配置段 */
+export const HOST_MODEL_SELECTION_NS = 'subagent-model-selection-settings'
+
 /** 宿主自此版本起 `agent/request` 禁止修改路由，必须在 `agent/pre-step` 中 `agent.model.select()` */
 export const HOST_MODEL_SELECT_SINCE = '0.2.2-alpha.2'
 

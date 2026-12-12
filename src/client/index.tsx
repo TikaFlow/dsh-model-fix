@@ -36,7 +36,8 @@ import { applyBackToChat } from '@/client/back-to-chat'
 import { applyFloatCard } from '@/client/float-card'
 import { applyClassicSetting } from '@/client/classic-setting'
 import { applyTitleIndicator } from '@/client/title-indicator'
-import { decodeHostModelSelection, HOST_MODEL_SELECTION_NS, type HostModelSelectionView } from '@/client/composer'
+import { decodeHostModelSelection, type HostModelSelectionView } from '@/client/composer'
+import { HOST_MODEL_SELECTION_NS } from '@/shared/constants'
 
 /** 提供方 scope 的解码占位值：本卡只消费 snapshot.user（原始用户层），value 无用途；decode 必须永不返回 undefined */
 const PROVIDERS_VIEW: readonly unknown[] = []

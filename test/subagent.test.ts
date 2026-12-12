@@ -6,6 +6,7 @@ import { check, stable } from '@test/helper'
 import { installSubagentFollowParent } from '@/subagent'
 import { setConfigSource } from '@/config'
 import { DEFAULT_CONFIG } from '@/shared/config-schema'
+import { HOST_MODEL_SELECTION_NS } from '@/shared/constants'
 import type { PluginConfig, UserExperienceRules } from '@/shared/types'
 
 /** 最小 Agent 桩——与 `src/subagent.ts` 契约复制同形。不引 `@deepseek-ai/dsh-agent` 包根类型：它会拉进 `@deepseek-ai/dsh-session` 包根类型，顶掉浏览器半 `ctx.sessions` 的 `ISessions` 增补 */
@@ -57,19 +58,19 @@ function makeAgent(init: {
     return {
         session: {
             header: { origin: init.origin, parentSession: init.parentSession },
-            requestHeader: () => init.header,
-        },
+            requestHeader: () => init.header},
         options: init.options ?? { provider: 'p', model: 'm' },
         model: {
             calls,
-            select(selection: SelectedCall) { calls.push({ ...selection }) },
-        },
-    } as unknown as Agent
+            select(selection: SelectedCall) { calls.push({ ...selection }) }}} as unknown as Agent
 }
 
 /** 最小 ctx 桩：支持 `inject` 子 fiber（deps 全就绪才激活，缺席静默）、`on`（按引用比对、幂等的 disposer）与 `effect` */
 function makeCtx(init: {
-    selection?: SelectionStub
+    /** 宿主 `subagent-model-selection-settings` 段的生效 value */
+    hostSelection?: unknown
+    /** describe() 抛错 */
+    describeThrows?: boolean
     parentOf?: (id: string) => Agent | undefined
     projections?: ProjectionStub
     getThrows?: boolean
@@ -82,9 +83,14 @@ function makeCtx(init: {
     const effects: (() => void)[] = []
     const get = (name: string) => {
         if (init.getThrows === true) throw new Error('服务不可用')
-        if (name === 'subagentModelSelection') return init.selection ?? { current: () => ({ enabled: false }) }
         if (name === 'agents') return { get: (id: string) => init.parentOf?.(id) }
         if (name === 'sessionProjections') return init.projections ?? { stateOf: () => undefined }
+        if (name === 'settings') {
+            return { describe: () => {
+                if (init.describeThrows === true) throw new Error('describe 不可用')
+                return [{ ns: HOST_MODEL_SELECTION_NS, value: init.hostSelection }]
+            } }
+        }
         if (name === 'pluginPackages') {
             if (init.hostVersion === undefined) return undefined
             return { packageOf: () => ({ version: init.hostVersion }) }
@@ -136,8 +142,8 @@ function makeCtx(init: {
             return () => {}
         },
         get,
-        logger: { info() {}, warn(msg: string) { warns.push(msg) }, error() {} },
-    }
+        get settings() { return get('settings') },
+        logger: { info() {}, warn(msg: string) { warns.push(msg) }, error() {} }}
     return {
         ctx: ctx as unknown as Context,
         warns,
@@ -149,13 +155,7 @@ function makeCtx(init: {
         /** 跑 effect 卸载逻辑（固定读两个 disposer 变量） */
         disposeEffects: () => {
             for (const dispose of effects.splice(0)) dispose()
-        },
-    }
-}
-
-/** 宿主「允许 Agent 为子智能体选择模型」服务桩 */
-interface SelectionStub {
-    current(): { enabled: boolean }
+        }}
 }
 
 /** 宿主 `modelSelection` 投影的待生效选择（用户切换后、未被请求消费的那份） */
@@ -187,7 +187,10 @@ interface RunInit {
     hostDecision?: PreStepDecision
     /** 前置已 aborted（宿主拒绝本步的另一种形态） */
     aborted?: boolean
-    selection?: SelectionStub
+    /** 宿主 `subagent-model-selection-settings` 段的生效 value */
+    hostSelection?: unknown
+    /** describe() 抛错 */
+    describeThrows?: boolean
     parentOf?: (id: string) => Agent | undefined
     projections?: ProjectionStub
     getThrows?: boolean
@@ -209,16 +212,15 @@ const OLD_HOST = '0.2.1-rc.3'
 function mount(init: RunInit) {
     const config: PluginConfig = {
         ...DEFAULT_CONFIG,
-        userExperience: { ...DEFAULT_CONFIG.userExperience, ...init.config },
-    }
+        userExperience: { ...DEFAULT_CONFIG.userExperience, ...init.config }}
     setConfigSource(() => config)
     const stub = makeCtx({
-        selection: init.selection,
+        hostSelection: init.hostSelection,
+        describeThrows: init.describeThrows,
         parentOf: init.parentOf,
         projections: init.projections,
         getThrows: init.getThrows,
-        hostVersion: 'hostVersion' in init ? init.hostVersion : NEW_HOST,
-    })
+        hostVersion: 'hostVersion' in init ? init.hostVersion : NEW_HOST})
     installSubagentFollowParent(stub.ctx)
     const hostModel = init.hostModel ?? HOST_MODEL
     const hostConfig = init.host ?? HOST_CONFIG
@@ -235,8 +237,7 @@ function mount(init: RunInit) {
             turn: 1,
             step: 1,
             signal: aborted,
-            modelSelection: hostModel,
-        }, () => Promise.resolve(hostDecision))
+            modelSelection: hostModel}, () => Promise.resolve(hostDecision))
         return result as PreStepDecision
     }
     /** 派发 `agent/request` 并返回本次请求配置（未注册即宿主原值） */
@@ -253,12 +254,8 @@ function mount(init: RunInit) {
         /** 本步被切过去的路由（跟随判据：宿主命令面调用记录） */
         selectsOf: () => init.agent.model.calls,
         /** 新宿主一步：`agent/pre-step` 严格先于 `agent/request` */
-        step: async () => ({ decision: await dispatchPreStep(), request: await dispatchRequest() }),
-    }
+        step: async () => ({ decision: await dispatchPreStep(), request: await dispatchRequest() })}
 }
-
-/** 关着子智能体选模型的宿主服务 */
-const OFF: SelectionStub = { current: () => ({ enabled: false }) }
 
 export async function run(): Promise<void> {
     const subagent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
@@ -301,7 +298,7 @@ export async function run(): Promise<void> {
         const top = await mount({
             agent,
             config: { followParent: true },
-            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } }),
+            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } })
         }).step()
         check('跟随：非子智能体会话原样放行（跟随开关不碰主 Agent，也不 select）',
             stable(top.request) === stable({ provider: 'pi', model: 'dsr' })
@@ -313,8 +310,7 @@ export async function run(): Promise<void> {
         await mount({
             agent,
             config: { followParent: false },
-            selection: OFF,
-            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model' } }),
+            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model' } })
         }).step()
         check('跟随：宿主开关关闭且未开跟随 → 不 select',
             agent.model.calls.length === 0)
@@ -325,10 +321,9 @@ export async function run(): Promise<void> {
         const follow = await mount({
             agent,
             config: { followParent: true },
-            selection: OFF,
             parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } }),
             host: { provider: 'pi', model: 'dsr', reasoningEffort: 'low', maxTokens: 4096 } as LlmCallConfig,
-            hostModel: { provider: 'pi', model: 'dsr', reasoningEffort: 'low' },
+            hostModel: { provider: 'pi', model: 'dsr', reasoningEffort: 'low' }
         }).step()
         check('跟随：本步选择与父路由有差异 → agent.model.select() 切过去；裁决原样透传，request 不碰路由项（新宿主校验要求）',
             stable(agent.model.calls) === stable([{ provider: 'pi', model: 'parent-model', reasoningEffort: 'high' }])
@@ -341,9 +336,8 @@ export async function run(): Promise<void> {
         await mount({
             agent,
             config: { followParent: true },
-            selection: OFF,
             parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'dsr', reasoningEffort: 'high' } } }),
-            hostModel: { provider: 'pi', model: 'dsr', reasoningEffort: 'high' },
+            hostModel: { provider: 'pi', model: 'dsr', reasoningEffort: 'high' }
         }).step()
         check('跟随：本步选择已与父一致 → 不重复 select',
             agent.model.calls.length === 0)
@@ -354,9 +348,8 @@ export async function run(): Promise<void> {
         await mount({
             agent,
             config: { followParent: true },
-            selection: OFF,
             hostDecision: { kind: 'reject' },
-            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model' } } }),
+            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model' } } })
         }).step()
         check('跟随：宿主裁决 reject → 不再 select',
             agent.model.calls.length === 0)
@@ -367,9 +360,8 @@ export async function run(): Promise<void> {
         await mount({
             agent,
             config: { followParent: true },
-            selection: OFF,
             aborted: true,
-            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model' } } }),
+            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model' } } })
         }).step()
         check('跟随：本步信号已 abort → 不 select',
             agent.model.calls.length === 0)
@@ -378,29 +370,26 @@ export async function run(): Promise<void> {
     const tighter = await mount({
         agent: subagent,
         config: { followParent: true },
-        selection: OFF,
         parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high', maxTokens: 2048 } } }),
-        host: { provider: 'pi', model: 'dsr', maxTokens: 4096 } as LlmCallConfig,
-    }).step()
+        host: { provider: 'pi', model: 'dsr', maxTokens: 4096 } as LlmCallConfig
+        }).step()
     check('预算：父预算比子自带的小 → 取父的（跟随即收缩）',
         stable(tighter.request) === stable({ provider: 'pi', model: 'dsr', maxTokens: 2048 }))
 
     const looser = await mount({
         agent: subagent,
         config: { followParent: true },
-        selection: OFF,
         parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high', maxTokens: 8192 } } }),
-        host: { provider: 'pi', model: 'dsr', maxTokens: 4096 } as LlmCallConfig,
-    }).step()
+        host: { provider: 'pi', model: 'dsr', maxTokens: 4096 } as LlmCallConfig
+        }).step()
     check('预算：父预算比子自带的大 → 抬升差值八成（4096 + 4096×0.8 = 7372.8 取整 7372）',
         stable(looser.request) === stable({ provider: 'pi', model: 'dsr', maxTokens: 7372 }))
 
     const noBudget = await mount({
         agent: subagent,
         config: { followParent: true },
-        selection: OFF,
-        parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } }),
-    }).step()
+        parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } })
+        }).step()
     check('预算：父与子都无输出预算 → 不写该键',
         stable(noBudget.request) === stable({ provider: 'pi', model: 'dsr' }))
 
@@ -409,14 +398,11 @@ export async function run(): Promise<void> {
         await mount({
             agent,
             config: { followParent: true },
-            selection: OFF,
             parentOf: () => makeAgent({
                 header: {
                     config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'low' },
-                    adapterDefaults: { reasoningEffort: true },
-                },
-            }),
-            hostModel: { provider: 'pi', model: 'dsr', reasoningEffort: 'medium' },
+                    adapterDefaults: { reasoningEffort: true }}}),
+            hostModel: { provider: 'pi', model: 'dsr', reasoningEffort: 'medium' }
         }).step()
         check('跟随：父档位被 adapterDefaults 标为兜底 → 当作未选档位，select 不带 reasoningEffort',
             stable(agent.model.calls) === stable([{ provider: 'pi', model: 'parent-model' }]))
@@ -427,8 +413,7 @@ export async function run(): Promise<void> {
         await mount({
             agent,
             config: { followParent: true },
-            selection: OFF,
-            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model', reasoningEffort: 'medium', maxTokens: 2048 } }),
+            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model', reasoningEffort: 'medium', maxTokens: 2048 } })
         }).step()
         check('跟随：父无请求头 → 回落父 Agent 自身 options（预算同样跟过来）',
             stable(agent.model.calls) === stable([{ provider: 'pi', model: 'parent-model', reasoningEffort: 'medium' }]))
@@ -440,10 +425,9 @@ export async function run(): Promise<void> {
         const pending = await mount({
             agent,
             config: { followParent: true },
-            selection: OFF,
             projections: projectionsOf({ provider: 'pi', model: 'switched', reasoningEffort: 'high' }),
             parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'low', maxTokens: 2048 } } }),
-            host: { provider: 'pi', model: 'dsr', maxTokens: 4096 } as LlmCallConfig,
+            host: { provider: 'pi', model: 'dsr', maxTokens: 4096 } as LlmCallConfig
         }).step()
         check('跟随：父有待生效选择 → 用它而非请求头旧路由（待生效选择无预算，保持子自带那份）',
             stable(agent.model.calls) === stable([{ provider: 'pi', model: 'switched', reasoningEffort: 'high' }])
@@ -455,10 +439,9 @@ export async function run(): Promise<void> {
         await mount({
             agent,
             config: { followParent: true },
-            selection: OFF,
             projections: projectionsOf({ provider: 'pi', model: 'switched' }),
             parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'low' } } }),
-            hostModel: { provider: 'pi', model: 'dsr', reasoningEffort: 'medium' },
+            hostModel: { provider: 'pi', model: 'dsr', reasoningEffort: 'medium' }
         }).step()
         check('跟随：待生效选择无档位 → select 不带 reasoningEffort',
             stable(agent.model.calls) === stable([{ provider: 'pi', model: 'switched' }]))
@@ -469,17 +452,15 @@ export async function run(): Promise<void> {
         await mount({
             agent,
             config: { followParent: true },
-            selection: OFF,
             projections: projectionsOf(null),
-            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } }),
+            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } })
         }).step()
         const agent2 = makeAgent({ origin: 'subagent', parentSession: 'p1' })
         await mount({
             agent: agent2,
             config: { followParent: true },
-            selection: OFF,
             projections: projectionsOf(undefined),
-            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } }),
+            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } })
         }).step()
         check('跟随：待生效选择已消费，或未注册投影 → 回落请求头',
             stable(agent.model.calls) === stable([{ provider: 'pi', model: 'parent-model', reasoningEffort: 'high' }])
@@ -491,17 +472,15 @@ export async function run(): Promise<void> {
         await mount({
             agent,
             config: { followParent: true },
-            selection: OFF,
             projections: projectionsOf({ provider: '', model: 'switched' }),
-            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } }),
+            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } })
         }).step()
         const agent2 = makeAgent({ origin: 'subagent', parentSession: 'p1' })
         await mount({
             agent: agent2,
             config: { followParent: true },
-            selection: OFF,
             projections: projectionsOf({ provider: 'pi', model: '' }),
-            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } }),
+            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high' } } })
         }).step()
         check('跟随：待生效选择缺 provider 或 model → 当作没有，回落请求头',
             stable(agent.model.calls) === stable([{ provider: 'pi', model: 'parent-model', reasoningEffort: 'high' }])
@@ -515,10 +494,8 @@ export async function run(): Promise<void> {
             agent,
             hostVersion: OLD_HOST,
             config: { followParent: true },
-            selection: OFF,
             parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high', maxTokens: 8192 } } }),
-            host: { provider: 'pi', model: 'dsr', reasoningEffort: 'low', maxTokens: 4096 } as LlmCallConfig,
-        })
+            host: { provider: 'pi', model: 'dsr', reasoningEffort: 'low', maxTokens: 4096 } as LlmCallConfig})
         const result = await legacy.dispatchRequest()
         check('旧宿主：agent/request 一步完成「覆盖路由三项 + 并预算」（无 select 面可用）',
             stable(result) === stable({ provider: 'pi', model: 'parent-model', reasoningEffort: 'high', maxTokens: 7372 })
@@ -532,10 +509,8 @@ export async function run(): Promise<void> {
             agent,
             hostVersion: OLD_HOST,
             config: { followParent: true },
-            selection: OFF,
             parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high', maxTokens: 2048 } } }),
-            host: { provider: 'pi', model: 'dsr', maxTokens: 4096 } as LlmCallConfig,
-        })
+            host: { provider: 'pi', model: 'dsr', maxTokens: 4096 } as LlmCallConfig})
         const result = await legacy.dispatchRequest()
         check('旧宿主：预算规则与新宿主同源（父预算更小则取父的）',
             stable(result) === stable({ provider: 'pi', model: 'parent-model', reasoningEffort: 'high', maxTokens: 2048 }))
@@ -547,9 +522,7 @@ export async function run(): Promise<void> {
             agent,
             hostVersion: OLD_HOST,
             config: { followParent: false },
-            selection: OFF,
-            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model' } } }),
-        })
+            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model' } } })})
         const result = await legacy.dispatchRequest()
         check('旧宿主：未开跟随 → 原样放行',
             stable(result) === stable({ provider: 'pi', model: 'dsr' }))
@@ -560,10 +533,8 @@ export async function run(): Promise<void> {
     const projThrows = mount({
         agent: projThrowsAgent,
         config: { followParent: true },
-        selection: OFF,
         projections: { stateOf() { throw new Error('投影未初始化') } },
-        parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model' } } }),
-    })
+        parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model' } } })})
     const thrown = await projThrows.step()
     check('异常兜底：读投影抛错 → 两个注入面各记一条 warn 且不 select，不拖垮子智能体这一步',
         thrown.decision.kind === 'enter'
@@ -574,9 +545,9 @@ export async function run(): Promise<void> {
 
     const noParentIdAgent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
     const missingAgent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
-    const noParentId = mount({ agent: noParentIdAgent, config: { followParent: true }, selection: OFF })
-    const orphan = mount({ agent: makeAgent({ origin: 'subagent' }), config: { followParent: true }, selection: OFF })
-    const missingParent = mount({ agent: missingAgent, config: { followParent: true }, selection: OFF, parentOf: () => undefined })
+    const noParentId = mount({ agent: noParentIdAgent, config: { followParent: true }})
+    const orphan = mount({ agent: makeAgent({ origin: 'subagent' }), config: { followParent: true }})
+    const missingParent = mount({ agent: missingAgent, config: { followParent: true }, parentOf: () => undefined })
     const noParent = await noParentId.step()
     const orphanStep = await orphan.step()
     const missingStep = await missingParent.step()
@@ -592,40 +563,65 @@ export async function run(): Promise<void> {
         await mount({
             agent,
             config: { followParent: true },
-            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model' } }),
+            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model' } })
         }).step()
-        check('hostSelectionEnabled: 宿主开关关闭 → 跟随父当前路由',
+        check('hostSelectionEnabled: 配置段缺席 → 跟随父当前路由',
             stable(agent.model.calls) === stable([{ provider: 'pi', model: 'parent-model' }]))
     }
 
     {
-        const throwing: SelectionStub = { current() { throw new Error('已开启但授权表为空') } }
         const agent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
-        const onThrowCtx = mount({
+        const opened = mount({
             agent,
             config: { followParent: true },
-            selection: throwing,
-            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model' } }),
+            hostSelection: { enabled: true, allowedModels: [{ provider: 'pi', model: 'allowed' }] },
+            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model' } })
         })
-        const onThrow = await onThrowCtx.step()
-        check('hostSelectionEnabled: current() 抛错（已开启但授权表为空）按关闭处理',
-            onThrow.decision.kind === 'enter'
-            && stable(agent.model.calls) === stable([{ provider: 'pi', model: 'parent-model' }])
-            && onThrowCtx.warns.length === 0)
+        const step = await opened.step()
+        check('hostSelectionEnabled: 宿主开启「允许 Agent 为子智能体选择模型」→ 让位，不 select 且不并预算',
+            step.decision.kind === 'enter'
+            && agent.model.calls.length === 0
+            && stable(step.request) === stable({ provider: 'pi', model: 'dsr' })
+            && opened.warns.length === 0)
+    }
+
+    {
+        for (const value of [undefined, null, 42, 'x', { enabled: 1 }, { enabled: false }, { enabled: 'true' }]) {
+            const agent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
+            await mount({
+                agent,
+                config: { followParent: true },
+                hostSelection: value,
+                parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model' } })
+            }).step()
+            check(`hostSelectionEnabled: value=${stable(value)} 视为未开启 → 仍跟随`,
+                stable(agent.model.calls) === stable([{ provider: 'pi', model: 'parent-model' }]))
+        }
+        const agent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
+        const brokenDescribe = mount({
+            agent,
+            config: { followParent: true },
+            describeThrows: true,
+            parentOf: () => makeAgent({ options: { provider: 'pi', model: 'parent-model' } })
+        })
+        await brokenDescribe.step()
+        check('hostSelectionEnabled: describe() 抛错按关闭处理，不记 warn',
+            stable(agent.model.calls) === stable([{ provider: 'pi', model: 'parent-model' }])
+            && brokenDescribe.warns.length === 0)
     }
 
     // ---------- 服务不可得：fiber 静默不激活，监听不注册 ----------
-    const broken = mount({ agent: subagent, config: { followParent: true }, selection: OFF, getThrows: true })
+    const broken = mount({ agent: subagent, config: { followParent: true }, getThrows: true })
     check('installSubagentFollowParent: 宿主服务不可得 → 子 fiber PENDING 静默（监听不注册，不拖垮子智能体）',
         broken.stub.listenerOf('agent/request') === undefined
         && broken.stub.listenerOf('agent/pre-step') === undefined
         && broken.warns.length === 0)
 
     // ---------- 卸载：监听随子 fiber 卸载自动摘除（ctx.on 内部即 fiber.effect） ----------
-    const unloadLegacy = mount({ agent: subagent, config: { followParent: true }, selection: OFF })
+    const unloadLegacy = mount({ agent: subagent, config: { followParent: true }})
     unloadLegacy.stub.disposeEffects()
     const unloadNewAgent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
-    const unloadNew = mount({ agent: unloadNewAgent, config: { followParent: true }, selection: OFF })
+    const unloadNew = mount({ agent: unloadNewAgent, config: { followParent: true }})
     await unloadNew.step()
     unloadNew.stub.disposeEffects()
     check('卸载：两条监听随 fiber 卸载一并摘除',

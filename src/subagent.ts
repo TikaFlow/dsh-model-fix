@@ -5,7 +5,9 @@ import { getConfig } from '@/config'
 import { hostVersionNow } from '@/shared/version'
 import { errorText } from '@/shared/errors'
 import { compareHostVersion } from '@/shared/version'
-import { HOST_MODEL_SELECT_SINCE, PLUGIN_NAME } from '@/shared/constants'
+import { HOST_MODEL_SELECT_SINCE, HOST_MODEL_SELECTION_NS, PLUGIN_NAME } from '@/shared/constants'
+import { descriptorOf } from '@/section'
+import { isPlainObject } from '@/shared/types'
 
 /** 子智能体跟随父智能体的注入面。
  * 子 Agent 无推理级别设置面，委派调用流经 `agent/pre-step`（新宿主）/`agent/request`（旧宿主）与 `agent/request` 预算侧；每步现算不缓存。
@@ -28,9 +30,6 @@ interface SubagentHost {
 
 /** 宿主 `AgentRegistry` 的只读面（按契约复制） */
 interface HostAgentRegistry { get(id: SessionId): SubagentHost | undefined }
-
-/** 宿主「允许 Agent 为子智能体选择模型」设置服务的只读面（只用到 `current().enabled`） */
-interface HostSelectionService { current(): { enabled: boolean } }
 
 /** 宿主 `ModelSelection` 投影状态的只读面（按契约复制）。`pending` 是 UI 换模型/换档位后、尚未被任何一次请求消费掉的选择 */
 interface HostModelSelectionState {
@@ -66,14 +65,17 @@ type SubagentRequestListener = (
     next: () => Promise<LlmCallConfig>,
 ) => Promise<LlmCallConfig>
 
+/** 插件根 ctx：注入时挂一次，供让位判据读宿主配置段 */
+let hostCtx: Context | undefined
+
 /** 装上「跟随父智能体」，监听用 `prepend` 钉成最外层
  * 两步：切路由 + 并输出预算（`mergedBudget`）。
  * 分支由注入时读一次的宿主版本决定，此后每步只读这个 flag。 */
 export function installSubagentFollowParent(ctx: Context): void {
-    ctx.inject(['agents', 'sessionProjections', 'subagentModelSelection'], (child) => {
+    ctx.inject(['agents', 'sessionProjections'], (child) => {
         const agents = child.get('agents') as HostAgentRegistry
         const projections = child.get('sessionProjections') as HostSessionProjections
-        const selectionService = child.get('subagentModelSelection') as HostSelectionService
+        hostCtx = ctx
         const canSelect = selectsSince(ctx, HOST_MODEL_SELECT_SINCE)
         // 事件名与监听签名随 SubagentHost 一并按契约本地声明，故对 child.on 收窄断言；`this` 须是插件 ctx，故走 `.call`
         const on = child.on as unknown as (
@@ -87,8 +89,8 @@ export function installSubagentFollowParent(ctx: Context): void {
             const config = await next()
             try {
                 return canSelect
-                    ? mergeBudgetOnly(agents, projections, selectionService, payload.agent, config)
-                    : applyFollowRoute(agents, projections, selectionService, payload.agent, config)
+                    ? mergeBudgetOnly(agents, projections, payload.agent, config)
+                    : applyFollowRoute(agents, projections, payload.agent, config)
             } catch (error) {
                 ctx.logger.warn(`${PLUGIN_NAME}: 子智能体跟随未生效：${errorText(error)}`)
                 return config
@@ -99,7 +101,7 @@ export function installSubagentFollowParent(ctx: Context): void {
             const decision = await next()
             if (decision.kind === 'reject' || payload.signal.aborted) return decision
             try {
-                selectFollow(agents, projections, selectionService, payload.agent, payload.modelSelection)
+                selectFollow(agents, projections, payload.agent, payload.modelSelection)
             } catch (error) {
                 ctx.logger.warn(`${PLUGIN_NAME}: 子智能体跟随未生效：${errorText(error)}`)
             }
@@ -119,17 +121,17 @@ function selectsSince(ctx: Context, since: string): boolean {
 }
 
 /** 门控链：不跟随则返回 undefined */
-function followRoute(agents: HostAgentRegistry, projections: HostSessionProjections, selectionService: HostSelectionService, agent: SubagentHost | undefined): FollowRoute | undefined {
+function followRoute(agents: HostAgentRegistry, projections: HostSessionProjections, agent: SubagentHost | undefined): FollowRoute | undefined {
     if (agent?.session.header.origin !== 'subagent') return undefined
     // 宿主开着「允许 Agent 为子智能体选择模型」时，路由由模型自己在授权范围内挑，不该由插件覆盖
-    if (hostSelectionEnabled(selectionService)) return undefined
+    if (hostSelectionEnabled()) return undefined
     if (!getConfig().userExperience.followParent) return undefined
     return resolveFollow(agents, projections, agent)
 }
 
 /** `agent/pre-step` 层：本步选择与父的路由有差异时，用宿主命令面 `agent.model.select()` 切过去。 */
-function selectFollow(agents: HostAgentRegistry, projections: HostSessionProjections, selectionService: HostSelectionService, agent: SubagentHost | undefined, selection: HostModelSelection): void {
-    const follow = followRoute(agents, projections, selectionService, agent)
+function selectFollow(agents: HostAgentRegistry, projections: HostSessionProjections, agent: SubagentHost | undefined, selection: HostModelSelection): void {
+    const follow = followRoute(agents, projections, agent)
     if (follow === undefined) return
     const differs = follow.provider !== selection.provider
         || follow.model !== selection.model
@@ -143,14 +145,14 @@ function selectFollow(agents: HostAgentRegistry, projections: HostSessionProject
 }
 
 /** `agent/request` 旧宿主：整条覆盖为父的路由 */
-function applyFollowRoute(agents: HostAgentRegistry, projections: HostSessionProjections, selectionService: HostSelectionService, agent: SubagentHost | undefined, config: LlmCallConfig): LlmCallConfig {
-    const follow = followRoute(agents, projections, selectionService, agent)
+function applyFollowRoute(agents: HostAgentRegistry, projections: HostSessionProjections, agent: SubagentHost | undefined, config: LlmCallConfig): LlmCallConfig {
+    const follow = followRoute(agents, projections, agent)
     return follow === undefined ? config : applyFollow(config, follow)
 }
 
 /** `agent/request` 新宿主：只并输出预算 */
-function mergeBudgetOnly(agents: HostAgentRegistry, projections: HostSessionProjections, selectionService: HostSelectionService, agent: SubagentHost | undefined, config: LlmCallConfig): LlmCallConfig {
-    const follow = followRoute(agents, projections, selectionService, agent)
+function mergeBudgetOnly(agents: HostAgentRegistry, projections: HostSessionProjections, agent: SubagentHost | undefined, config: LlmCallConfig): LlmCallConfig {
+    const follow = followRoute(agents, projections, agent)
     if (follow === undefined) return config
     const budget = mergedBudget(config.maxTokens, follow.maxTokens)
     const next = { ...config }
@@ -158,10 +160,12 @@ function mergeBudgetOnly(agents: HostAgentRegistry, projections: HostSessionProj
     return { ...next, ...budget === undefined ? {} : { maxTokens: budget } }
 }
 
-/** 宿主是否开着「允许 Agent 为子智能体选择模型」——跟着关时跟随才生效。`current()` 因「已开启但授权表为空」抛错时一律按关闭处理 */
-function hostSelectionEnabled(service: HostSelectionService): boolean {
+/** 宿主让位判据：读配置段生效 value；异常或缺席按关闭 */
+function hostSelectionEnabled(): boolean {
+    if (hostCtx === undefined) return false
     try {
-        return service.current().enabled === true
+        const value = descriptorOf(hostCtx, HOST_MODEL_SELECTION_NS)?.value
+        return isPlainObject(value) && value.enabled === true
     } catch {
         return false
     }

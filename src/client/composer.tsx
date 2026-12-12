@@ -12,15 +12,12 @@ import { CardPanel } from '@/client/card-panel'
 import type { CardProps } from '@/client/card'
 import type { DecodedScope } from '@/client/scope'
 
-/** 宿主「允许 Agent 为子智能体选择模型」那段的最小 decode：只取 enabled，不管 allowedModels（我们不调 current()） */
+/** 宿主「允许 Agent 为子智能体选择模型」那段的最小 decode：只取 enabled */
 export interface HostModelSelectionView { enabled: boolean }
 
 type ChipState = 'muted' | 'off' | 'on' | 'fail'
 
-/** 宿主 subagent-model-selection-settings 段名（字面量与 host-api.md 登记一致） */
-export const HOST_MODEL_SELECTION_NS = 'subagent-model-selection-settings'
-
-/** decode：只读 enabled 一个布尔值。段读不到（CLI/TUI 组合、或宿主未装配那段）、非对象、enabled 不是 true → 一律视为「未开启」。不碰 allowedModels 与 current()——不在浏览器半复刻宿主那段「enabled + 空授权表抛错」的逻辑（Node 半 `src/subagent.ts` 里有 try/catch 兜底） */
+/** decode：段缺席、非对象、enabled 非 true 一律视为未开启 */
 export function decodeHostModelSelection(raw: unknown): HostModelSelectionView {
     return { enabled: raw !== null && typeof raw === 'object' && (raw as { enabled?: unknown }).enabled === true }
 }
