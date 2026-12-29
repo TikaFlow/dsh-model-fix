@@ -7,8 +7,8 @@ import {
     classifyTransition,
     lookupEffort,
     sameSelection,
+    type EffortCatalogGroup,
 } from '@/client/effort'
-import type { ModelProviderGroup } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { EffortMemory } from '@/shared/types'
 
 export function run(): void {
@@ -32,9 +32,9 @@ export function run(): void {
     check('applyEffort 不改入参', stable(before) === stable({ a: { m: 'low' } }) && after.a !== before.a)
 
     // ---------- advertisesEffort ----------
-    const groups: ModelProviderGroup[] = [
-        { id: 'a', name: 'a', models: [{ id: 'm1', name: 'm1', reasoning: { efforts: [{ id: 'low', name: 'low' }, { id: 'high', name: 'high' }] } }] },
-        { id: 'b', name: 'b', models: [{ id: 'm2', name: 'm2' }] },
+    const groups: EffortCatalogGroup[] = [
+        { id: 'a', models: [{ id: 'm1', reasoning: { efforts: [{ id: 'low' }, { id: 'high' }] } }] },
+        { id: 'b', models: [{ id: 'm2' }] },
     ]
     check('advertisesEffort 命中', advertisesEffort(groups, 'a', 'm1', 'high') === true)
     check('advertisesEffort 不公告', advertisesEffort(groups, 'a', 'm1', 'xhigh') === false)
@@ -51,10 +51,10 @@ export function run(): void {
 
     // ---------- classifyTransition ----------
     const memory: EffortMemory = { a: { m1: 'high', m2: 'low' } }
-    const groupsWithM1: ModelProviderGroup[] = [
-        { id: 'a', name: 'a', models: [
-            { id: 'm1', name: 'm1', reasoning: { efforts: [{ id: 'low', name: 'low' }, { id: 'high', name: 'high' }] } },
-            { id: 'm2', name: 'm2', reasoning: { efforts: [{ id: 'low', name: 'low' }] } },
+    const groupsWithM1: EffortCatalogGroup[] = [
+        { id: 'a', models: [
+            { id: 'm1', reasoning: { efforts: [{ id: 'low' }, { id: 'high' }] } },
+            { id: 'm2', reasoning: { efforts: [{ id: 'low' }] } },
         ] },
     ]
     // defaultHigh 关闭的用例段（defaultHigh 专段另用 DH_ON）

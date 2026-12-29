@@ -4,7 +4,6 @@ import type { CardKey } from '@/client/locale-keys'
 
 export const zh: Record<CardKey, string> = {
     title: '模型参数填充',
-    tabLabel: '模型填充',
     description: '统一配置插件对提供方模型的处理方式、作用范围与交互行为。',
     colAutoFill: '自动填充',
     colAllowUpdate: '允许更新',
@@ -161,7 +160,7 @@ export const zh: Record<CardKey, string> = {
     catalogFreshnessPrefix: '缓存更新时间：',
     star: '点个 star',
     feedback: '问题反馈',
-    issueBody: '--用一句话描述你遇到的问题--\n\n### 问题现象\n\n### 环境\n- 插件版本：{version}\n- DSH 版本：--如 0.2.0--\n- 操作系统：--如 Windows 11--\n\n### 复现步骤\n1. --第一步做了什么--\n2. --第二步做了什么--\n\n### 期望行为',
+    issueBody: '--用一句话描述你遇到的问题--\n\n### 问题现象\n\n### 环境\n- 插件版本：{version}\n- DSH 版本：--如 0.3.0-rc.1--\n- 操作系统：--如 Windows 11--\n\n### 复现步骤\n1. --第一步做了什么--\n2. --第二步做了什么--\n\n### 期望行为',
     // 输入框工具行的两枚 chip：常驻入口 + 跟随状态灯（亮绿＝实际生效中、灰＝未生效）
     chipModelOpt: '模型优化',
     chipFollowOn: '跟随中',
@@ -173,7 +172,6 @@ export const zh: Record<CardKey, string> = {
     colLocal: '本机设置',
     hintLocal: '这些设置只存在当前浏览器里，点一下立即生效、换电脑不跟随。',
     rowShowInModels: '显示在模型',
-    rowShowInBuiltinPlugins: '显示在内置插件',
     rowShowInComposer: '显示在工具栏',
     rowShowFollowStatus: '显示跟随状态',
     rowShowInPluginManager: '显示在插件管理',
@@ -183,7 +181,6 @@ export const zh: Record<CardKey, string> = {
     rowShowTitleIndicator: '标题指示器',
     rowRememberFloatPosition: '记住悬浮按钮位置',
     tipShowInModels: '在「设置 → 模型」页底部显示本插件的配置卡片。',
-    tipShowInBuiltinPlugins: '在「设置 → 内置插件」里显示本插件的配置选项卡。',
     tipShowInComposer: '在聊天输入框的工具栏上显示「模型优化」入口，点击即打开完整配置。',
     tipShowFollowStatus: '在工具栏上显示「跟随」状态灯（亮绿表示子智能体跟随父智能体正在生效），点击可切换开关。',
     tipShowInPluginManager: '本插件始终显示在「插件管理」里，且不可关闭——它是你重新打开其他界面的唯一入口。',

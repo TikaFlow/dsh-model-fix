@@ -10,7 +10,7 @@ import { Card, type CardProps } from '@/client/card'
 import type { Flags } from '@/client/model'
 import type { LocalFlagId, LocalSettings } from '@/client/local-settings'
 
-type ManagedSlot = 'settings.models.footer' | 'settings.plugins.tab' | 'conversation.input.left'
+type ManagedSlot = 'settings.models.footer' | 'conversation.input.left'
 
 interface Part {
     slot: ManagedSlot
@@ -24,7 +24,6 @@ type SharedCardProps = Omit<CardProps, 't' | 'scope' | 'local' | 'providersScope
 
 /** 足够小以排在全部既有条目之前 */
 const FOOTER_ORDER = -999999
-const TAB_ORDER = 20
 const COMPOSER_ORDER = 5
 const FOLLOW_ORDER = 6
 
@@ -36,7 +35,6 @@ export function applySlotVisibility(
     shared: SharedCardProps,
     composerProps: Omit<ComposerProps, 'cardProps'>,
 ): void {
-    const t = ctx.locale.bind(CARD_NS)
     const card = { ...shared, scope, local, providersScope: composerProps.providersScope }
     // 当前挂载着的 disposer；undefined 即未挂载
     const mounted = new Map<string, (() => void) | undefined>()
@@ -52,19 +50,6 @@ export function applySlotVisibility(
                 order: FOOTER_ORDER,
                 locale: CARD_NS,
             }, (props) => <Card {...card} {...props} />),
-        },
-        {
-            slot: 'settings.plugins.tab',
-            key: 'builtinPluginsTab',
-            flag: 'showInBuiltinPlugins',
-            mount: () => ctx.slots.register({
-                name: 'settings.plugins.tab',
-                id: MODEL_FIX_NS,
-                order: TAB_ORDER,
-                // thunk：section 每次读账本时求值，切语言即跟随
-                label: () => t('tabLabel'),
-                locale: CARD_NS,
-            }, (props) => <Card {...card} defaultOpen {...props} />),
         },
         {
             slot: 'conversation.input.left',

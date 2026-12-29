@@ -57,8 +57,8 @@ export function run(): void {
             rememberFloatingPosition: true,
         }),
         LOCAL_DEFAULTS)
-    check('九个键有快照来源、两个新键没有',
-        LOCAL_FLAG_IDS.filter((id) => LOCAL_SNAPSHOT_SOURCE[id] !== null).length === 9,
+    check('八个键有快照来源、两个新键没有',
+        LOCAL_FLAG_IDS.filter((id) => LOCAL_SNAPSHOT_SOURCE[id] !== null).length === 8,
         LOCAL_FLAG_IDS.map((id) => [id, LOCAL_SNAPSHOT_SOURCE[id]]))
 
     check('decodeFlag 只认 "true" / "false"',

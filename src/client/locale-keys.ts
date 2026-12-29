@@ -9,7 +9,6 @@ export const CARD_NS = 'settings.modelFix'
 
 export type CardKey =
     | 'title'
-    | 'tabLabel'
     | 'description'
     | 'colAutoFill'
     | 'colAllowUpdate'
@@ -168,7 +167,6 @@ export type CardKey =
     | 'colLocal'
     | 'hintLocal'
     | 'rowShowInModels'
-    | 'rowShowInBuiltinPlugins'
     | 'rowShowInComposer'
     | 'rowShowFollowStatus'
     | 'rowShowInPluginManager'
@@ -178,7 +176,6 @@ export type CardKey =
     | 'rowShowTitleIndicator'
     | 'rowRememberFloatPosition'
     | 'tipShowInModels'
-    | 'tipShowInBuiltinPlugins'
     | 'tipShowInComposer'
     | 'tipShowFollowStatus'
     | 'tipShowInPluginManager'
@@ -228,7 +225,6 @@ export const ROW_KEYS: Record<RowKey, CardKey> = {
 /** 本机设置瓦片的行键（与 LOCAL_FLAG_IDS 同序） */
 export const LOCAL_ROW_KEYS: Record<LocalFlagId, CardKey> = {
     showInModels: 'rowShowInModels',
-    showInBuiltinPlugins: 'rowShowInBuiltinPlugins',
     showInComposer: 'rowShowInComposer',
     showFollowStatus: 'rowShowFollowStatus',
     showInFloat: 'rowShowInFloat',
@@ -243,7 +239,6 @@ export const LOCAL_ROW_KEYS: Record<LocalFlagId, CardKey> = {
 /** 本机设置瓦片每行的释义键 */
 export const LOCAL_TIP_KEYS: Record<LocalFlagId, CardKey> = {
     showInModels: 'tipShowInModels',
-    showInBuiltinPlugins: 'tipShowInBuiltinPlugins',
     showInComposer: 'tipShowInComposer',
     showFollowStatus: 'tipShowFollowStatus',
     showInFloat: 'tipShowInFloat',

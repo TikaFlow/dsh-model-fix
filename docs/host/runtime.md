@@ -1,6 +1,6 @@
 # 宿主契约：settings 与 cordis 基础面
 
-宿主侧引用写 `DSH/<宿主仓库内路径>`（虚拟锚点；本仓不检出宿主源码，锁的是「契约来自宿主哪个文件」）。契约基线 devDep `0.2.1-rc.2`（差异见 `drift.md`）；其余宿主面：`llm.md`、`agent.md`、`transport.md`、`client.md`。
+宿主侧引用写 `DSH/<宿主仓库内路径>`（虚拟锚点；本仓不检出宿主源码，锁的是「契约来自宿主哪个文件」）。契约基线 devDep `0.3.0-rc.1`（差异见 `drift.md`）；其余宿主面：`llm.md`、`agent.md`、`transport.md`、`client.md`。
 
 ## settings：读写
 
@@ -28,12 +28,12 @@
 
 ## cordis 基础面
 
-- `ctx.effect(execute, label?)`：execute 立即执行，disposer 调用时或 fiber 卸载时（先到者）**逆序**执行；已卸载抛 `INACTIVE_EFFECT`。「注册必须挂 effect」的纪律基于这一条。
+- `ctx.effect(execute, label?)`：execute 立即执行，disposer 调用时或 fiber 卸载时（先到者）**逆序**执行；非存活 fiber 上抛错（基线 `0.3.0-rc.1` 为 `INACTIVE_EFFECT`；`0.4.1-alpha.1` 改为 `FiberError('NOT_LIVE')`）。「注册必须挂 effect」的纪律基于这一条。
 - `ctx.inject(deps, callback)`：等价 `this.plugin({ inject, apply: callback })`。**未满足的服务保持 PENDING（无超时）** ⇒ 卡片等 `configForms` 必须能长期停在「加载中 / 不可用」。依赖全部就绪后才执行回调（缺席则不执行）⇒ 回调内 `ctx.get(服务名)` 必可取到；依赖变更时回调被卸载重跑，回调内副作用须自带退订。
 
 ## ctx 判活
 
-`ctx.fiber.store` 判活的唯一用途，是阻止这段代码在插件卸载之后还继续执行。
+`ctx.fiber.state <= 2`（`ACTIVE_STATE = 2`，`FiberState` 为未导出 `const enum`）判活，仅用于阻止卸载后继续执行。`<=` 刻意含 `PENDING`（`apply` 未走完）；`0.4.1-alpha.1` 的 `isLive` 不含 `PENDING`，不可替代。
 
 ## Config 装载：`z.any().volatile()`
 
@@ -52,6 +52,6 @@
 - Node 半 `export const inject = ['settings','llm']`；`configForms` 只作子 fiber 标记（不进父级 inject）；`connection` / `webServer` 在 `src/rpc.ts` 子 fiber 内声明。
 - **子 fiber 卸载不清理父 ctx 上的注册**（`_unload` 只清自身 disposables）：一次性注册（`locale.register`、slot 注册）必须挂会随重建而卸载的那个 fiber，否则第二次注册抛 `already has locale`。取服务不受限（属性读沿父链上溯）。
 - **遮蔽 `ctx.llm` 上的方法在 HMR 重载后会套第二层**：重载整函数重跑，服务属性不随 fiber 卸载复原；卸载一律不动服务上的属性——链式遮蔽下动属性会抹掉别人的遮蔽。
-- **`pluginPackages` 是宿主私有服务面**（CLI 启动链注册、早于一切插件装载）：`packageOf(specifier, parentURL)` 定位包并读其 `package.json`，`parentURL` 取 `ctx.baseUrl ?? import.meta.url`。本仓只用它读宿主版本，改名即降级为「版本未知」。
+- **`pluginPackages` 是宿主私有服务面**（CLI 启动链注册、早于一切插件装载）：`packageOf(specifier, parentURL)` 定位包并读其 `package.json`，`parentURL` 取 `ctx.baseUrl ?? import.meta.url`。
 - **宿主 `ObservableSnapshot.subscribe` 一律不推首值** ⇒ 所有订阅后必须手动补跑一次（含 `ctx.locale.subscribe`、`sessions.retainInfo.subscribe`）。
 - 浏览器半样式经模块级幂等 `<style>` 注入并带 `data-plugin` 标记供宿主 HMR 认领；`ctx.locale.register` 重复注册抛错，disposer 必须经 `ctx.effect` 挂。

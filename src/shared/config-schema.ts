@@ -40,7 +40,6 @@ const USER_EXPERIENCE_DEFAULTS: ReadonlyDefaults<UserExperienceRules> = {
 /** behavior 组默认值（整组缺失或字段缺失落此）。全开是唯一与「装本插件但看不见任何 UI」相容的缺省（见 docs/versioning.md）。 */
 const BEHAVIOR_DEFAULTS: ReadonlyDefaults<BehaviorRules> = {
     showInModels: true,
-    showInBuiltinPlugins: true,
     showInComposer: true,
     showInFloat: true,
     showFollowStatus: true,
@@ -81,7 +80,6 @@ export const USER_EXPERIENCE_KEYS = [
 /** UI 可见性组的行键；新增席位可见性开关在此追加 */
 export const BEHAVIOR_KEYS = [
     'showInModels',
-    'showInBuiltinPlugins',
     'showInComposer',
     'showInFloat',
     'showFollowStatus',

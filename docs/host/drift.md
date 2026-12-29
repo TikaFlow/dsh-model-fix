@@ -1,12 +1,11 @@
 # 宿主漂移：观察项与升级检查清单
 
-查阅的宿主源码可能比 devDep 新（`0.2.1-rc.2`）：差异记入「观察项」，**不顺手改代码、不据此升 devDep**（README 支持范围与类型面基线是两件事）。升宿主大版本按「检查清单」逐条过。
+当前工作树 `dsh-v0.4.1-alpha.1` 相对基线 `0.3.0-rc.1` 的差异记入「观察项」，不改代码、不据此升 devDep；升级按「检查清单」过。
 
 ## 观察项
 
-- **settings 路径 op 数组下标中间段**：较新版本已支持。本仓按 provider 整段 `set` 在两种语义下都成立；0.2.x 后若改用下标写法须先在 devDep 版本实测。
 - **平台模块表**：本仓两份副本比宿主 `platform.ts` 少一项 `@deepseek-ai/dsh-client-ui-dockkit`——当前无碍，宿主若把本仓在用的模块移出表则会被打进浏览器包。升宿主时两份一起逐位比对。
-- **pi-ai 适配器的 `listModels` 对未解析凭据改为返回空清单**（alpha.3：rc.2 是直接抛出）：`memory.ts` 把「读失败」与「成功但空」分开处理，alpha.3 下未配凭据的自定义提供方记忆被清——按「凭据缺失即用不了模型、删记忆是对的」口径接受。
+- **pi-ai `listModels` 对未解析凭据返回空清单**：`memory.ts` 区分「读失败」与「成功但空」，故未配凭据的自定义提供方记忆被清，口径接受。
 - **`Pill` 的形态由 `onClick` 是否存在决定**（无则静态 `span`、有则 `button`；无 `:disabled` 规则）⇒ 卡片「恒定展示行」用「不传 `onClick`」表达不可操作态，置灰走本地 `.dsh-mf-pillLocked`。
 - **「经典设置」依赖宿主两件事**：账号包服务缺席则 fiber PENDING、不认领 `settings.launcher`，侧栏底显示外壳自己的回退触发器（本仓复刻的正是它）；以及遮蔽规则（`priority` 升序、最小者渲染；`registrant` = 注册方 fiber 名）。宿主改这两条须复核 `src/client/classic-setting.tsx`。
 - **`settings.models.footer` 的 SlotMap 定义在 `dsh-client-ui-settings-models` 而非 ui-settings**——搜 slot 定义时别只搜后者。
@@ -15,7 +14,7 @@
 
 ### 打包与模块表
 
-- 逐位比对 `BROWSER_HOST_BASELINE`（`eslint.config.ts`）与 `CLIENT_EXTERNALS`（`scripts/build-externals.mjs`）同宿主 `platform.ts`（已比对 `0.2.1-alpha.3`：宿主表仅多 `dockkit` 一项）。
+- 逐位比对 `BROWSER_HOST_BASELINE`（`eslint.config.ts`）与 `CLIENT_EXTERNALS`（`scripts/build-externals.mjs`）同宿主 `platform.ts`（`0.3.0-rc.1` 仅多 `dockkit`；`0.4.1-alpha.1` 另多 `cordis`）。
 - 复核 `lib/index.js` 首行仍是外置 import。
 
 ### 类型与符号
@@ -36,13 +35,13 @@
 
 ### slots / locale
 
-- 复核六个 slot key、`rowConfigKey` 拼接、`PropsLocale`（`t` 只在声明 `locale:` 时上 props）；另复核 `settings.launcher` 的遮蔽规则与 `registrant` 盖名方式。
+- 复核五个 slot key、`rowConfigKey` 拼接、`PropsLocale`（`t` 只在声明 `locale:` 时上 props）；另复核 `settings.launcher` 的遮蔽规则与 `registrant` 盖名方式。
 
 ### 子智能体注入面
 
 - `agent/request` 仍可 prepend 且种子仍 `deepFreeze`；未打 scope 标签的 ctx 仍全局收事件；`ctx.agents.get()` 仍返回富面 `Agent`；`session.requestHeader()` 仍只反映父已发过的请求；`sessionProjections.stateOf` 的 `modelSelection` 形状与 pending 语义未变。
-- `0.2.2-alpha.1` 起：路由改在 `agent/pre-step` 里经 `agent.model.select()` 切换，`agent/request` 禁改路由（校验 throw、该步失败）；`agent/route` 事件名已移除。
-- `0.2.2-alpha.2` 起：`sessionProjections.stateOf` 标 `@deprecated`（每 registry 每 key 一次 warn）、`register` 返回 `Promise<ProjectionHandle>`；`modelSelection` 投影注册方由 session-controller 迁至 agent-loop（`stateVersion` 2→3，本仓只读、形状未变）。`subagentModelSelection.current()` 在 `0.2.3-alpha.1` 移除。本仓维持 `stateOf`：另两条路（`register(handle)`、`agent.model.current()`）各自只在新版存在，跨不了两版宿主。
+- 路由固定在 `agent/pre-step` 里经 `agent.model.select()` 切换，`agent/request` 禁改路由（校验 throw、该步失败）；`agent/route` 事件名已移除。
+- `sessionProjections.stateOf` 标 `@deprecated`（每 registry 每 key 一次 warn）、`register` 返回 `Promise<ProjectionHandle>`；`modelSelection` 投影注册方由 session-controller 迁至 agent-loop（`stateVersion` 3，本仓只读、形状未变），本仓维持 `stateOf`。
 
 ### 档位自调
 
@@ -50,7 +49,7 @@
 
 ### 会话状态源分版
 
-- 复核 `sessionStatus` 的提供形态与服务名是否变化（契约见 `client.md`）；变动则同步 `src/client/session-status-inject.ts`。
+- 关联服务键分版见 `client.md`（`0.4.0-alpha.1` 起由 `.` 改为 `:`）。
 
 ### 浏览器标题前缀
 
@@ -58,5 +57,5 @@
 
 ### 功能专属
 
-- 宿主版本读取面两条：`pluginPackages.packageOf(specifier, parentURL)` 仍返回带 `version` 的包；`__DSH_BOOT__.release.version` 仍是版本号字符串。任一改形 ⇒ 降级为「版本未知」⇒ 不空转。
+- 宿主版本读取面检查：Node 半 `pluginPackages.packageOf`（见 `runtime.md`）、浏览器半 `window.__DSH_BOOT__.release.version`；读不到按点号键注入（不空转）。
 - 「本地化推理级别」三条：远程方法仍装成可配置访问器；「方法先于依赖方装载」的同步窗口仍在；档位显示名仍由适配器按 id 现算（宿主若自带本地化词条或渲染插槽，本层可撤）。

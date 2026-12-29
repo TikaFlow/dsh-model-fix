@@ -5,8 +5,8 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.1-rc.2"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": ">=0.3.0-rc.1"
   },
   "description": "DSH 插件：提供更好的模型使用体验，包括但不限于：多种方式填充模型参数、提升模型兼容性、记住推理级别、子智能体实时跟随模型和推理级别、AI 自主调节档位等。",
   "icon": "./lib/icon.svg",
@@ -34,66 +34,64 @@
     "prepare": "pnpm build"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.0.5",
-    "@deepseek-ai/dsh-api-session-controller": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-connection": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-locale": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-store": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-conversation": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-model-selection": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-renderer": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-session": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings-models": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings-plugins": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-slots": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-host-webserver": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-llm": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-session": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-settings": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-util-values": "0.2.1-rc.2",
-    "@deepseek-ai/schemastery": "3.18.5",
+    "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/dsh-api-session-controller": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-connection": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-store": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-conversation": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-model-selection": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-session": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings-models": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-session": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-settings": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-util-values": "0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "3.20.0",
     "@eslint/js": "^10.0.1",
     "@pyyupsk/nit": "^0.3.0",
     "@types/node": "24.10.0",
-    "@types/react": "18.3.0",
-    "@types/react-dom": "18.3.0",
+    "@types/react": "19.3.2",
+    "@types/react-dom": "19.3.0",
     "eslint": "^10.12.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",
     "jiti": "^2.7.0",
-    "react": "18.2.0",
-    "react-dom": "18.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "tsdown": "^0.22.2",
     "typescript": "6.0.3",
     "typescript-eslint": "^8.71.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": ">=4.0.5",
-    "@deepseek-ai/dsh-api-session-controller": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-connection": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-locale": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-store": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-conversation": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-model-selection": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-renderer": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-session": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings-models": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings-plugins": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-host-webserver": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-llm": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-session": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-settings": ">=0.2.1-rc.2",
-    "@deepseek-ai/dsh-util-values": ">=0.2.1-rc.2",
-    "@deepseek-ai/schemastery": ">=3.18.5",
-    "react": ">=18.2.0",
-    "react-dom": ">=18.2.0"
+    "@deepseek-ai/cordis": ">=4.2.0",
+    "@deepseek-ai/dsh-api-session-controller": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-connection": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-store": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-conversation": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-model-selection": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-session": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings-models": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-host-webserver": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-session": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-settings": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-util-values": ">=0.3.0-rc.1",
+    "@deepseek-ai/schemastery": ">=3.20.0",
+    "react": ">=19.3.1",
+    "react-dom": ">=19.3.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
@@ -127,9 +125,6 @@
       "optional": true
     },
     "@deepseek-ai/dsh-client-ui-settings-models": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-client-ui-settings-plugins": {
       "optional": true
     },
     "@deepseek-ai/dsh-client-ui-session": {
@@ -168,7 +163,7 @@
   },
   "dsh": {
     "engines": {
-      "dsh": ">=0.2.1-rc.2"
+      "dsh": ">=0.3.0-rc.1"
     },
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -177,7 +172,6 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-ui-renderer",
-        "@deepseek-ai/dsh-client-ui-settings-plugins",
         "@deepseek-ai/dsh-client-ui-settings-models",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-ui-conversation"

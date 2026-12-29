@@ -18,9 +18,8 @@
 ## 子智能体
 
 - 服务名：`agents` / `sessionProjections`（经子 fiber 注入，全就绪才注册监听）。
-- 事件名：`agent/request`（两版都有）、`agent/pre-step`（≥ `0.2.2-alpha.2` 才派发）。
+- 事件名：`agent/pre-step`（切路由）、`agent/request`（并输出预算）。
 - 投影键 `'modelSelection'`；`SessionHeader.origin = 'subagent'`。
-- 版本起点常量 `HOST_MODEL_SELECT_SINCE = '0.2.2-alpha.2'`（`src/shared/constants.ts`）。
 - 宿主段 `subagent-model-selection-settings`（`HOST_MODEL_SELECTION_NS`）：状态灯与让位判据同读 `enabled`，段缺席视为未开启。
 
 ## 档位自调
@@ -43,6 +42,6 @@
 
 ## slot 与逐字复制的宿主制品
 
-- slot 席位名：`client.md` 六席表；`plugins.row.config` 的 `key` 拼接规则 `${包名}#${patch 条目 id}`。
+- slot 席位名：`client.md` 五席表；`plugins.row.config` 的 `key` 拼接规则 `${包名}#${patch 条目 id}`。
 - 逐字复制的宿主正则：`EXCLUDE_ID_PATTERN`（宿主 models 页提供方 id 校验）、`ENDPOINT_SEGMENT`（宿主 RPC 路径段校验）；宿主改这两处须同步。
 - 逐字复制的宿主构建串：`transport.md`「模块装载」的 banner / intro / footer 三行。

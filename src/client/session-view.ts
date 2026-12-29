@@ -5,6 +5,7 @@ import type { UiSession } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { ISessions, SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { CardKey } from '@/client/locale-keys'
+import type { SessionStatusSource } from '@/client/session-status-inject'
 
 /** 返回目标：子智能体视图取直接父，否则当前会话自己 */
 export interface BackTarget {
@@ -77,16 +78,16 @@ function backTarget(list: SessionListState, currentId: SessionId): BackTarget {
 export const IDLE_VIEW: SessionView = { state: 'idle', titleKey: 'backToChat' }
 
 /** 返回目标及其状态：判定与宿主工作区会话行一致 */
-export function inspect(uiSession: UiSession, sessions: ISessions): { target: BackTarget | null; view: SessionView } {
+export function inspect(uiSession: UiSession, sessions: ISessions, statuses: SessionStatusSource): { target: BackTarget | null; view: SessionView } {
     const currentId = uiSession.adapter.current.getSnapshot().props.sessionId as SessionId | undefined
     const list = sessions.list.getSnapshot()
     if (currentId === undefined) return { target: null, view: IDLE_VIEW }
     const target = backTarget(list, currentId)
-    const statuses = uiSession.sessionStatus.getSnapshot()
-    const status = statuses.get(target.id)
+    const statusMap = statuses.getSnapshot()
+    const status = statusMap.get(target.id)
     const values = list.projectionsBySession[target.id]?.values as SubagentCatalogValues | undefined
     const subagents = (values?.subagentCatalog ?? []).filter(
-        (child) => (statuses.get(child.id)?.running ?? list.byId[child.id]?.running) === true,
+        (child) => (statusMap.get(child.id)?.running ?? list.byId[child.id]?.running) === true,
     ).length
     const pending = pendingTitleKey(status?.pendingInteraction?.kind)
     const sessionTitle = list.byId[target.id]?.displayTitle

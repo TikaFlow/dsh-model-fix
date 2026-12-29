@@ -108,7 +108,6 @@ function upgradeTo8(config: unknown, fromVersion: number): PluginConfigSnapshot 
         efforts,
         behavior: {
             showInModels: V8_BEHAVIOR_DEFAULT,
-            showInBuiltinPlugins: V8_BEHAVIOR_DEFAULT,
             showInComposer: V8_BEHAVIOR_DEFAULT,
             showInFloat: V8_SHOW_IN_FLOAT_DEFAULT,
             showFollowStatus: V8_BEHAVIOR_DEFAULT,

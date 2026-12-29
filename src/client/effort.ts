@@ -1,7 +1,16 @@
 /** 每模型推理级别记忆的纯逻辑层：从会话模型选择投影的变化序列中区分「模型变化」（应自动恢复记忆）与「级别变化」（应保存记忆），并计算写入后的记忆、校验目标模型是否公告该级别。只管存取，不管整理——失效清理由 Node 半按全量模型列表执行（`src/memory.ts`） */
 
-import type { ModelProviderGroup, ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { EffortMemory } from '@/shared/types'
+
+/** 宿主目录分组最小面（目录类型在 `@deepseek-ai/dsh-api-settings-controller/types`，不在 peer 清单） */
+export interface EffortCatalogGroup {
+    readonly id: string
+    readonly models: readonly {
+        readonly id: string
+        readonly reasoning?: { readonly efforts: readonly { readonly id: string }[] }
+    }[]
+}
 
 /** 嵌套查记忆：provider → model → 级别；无记录返回 undefined */
 export function lookupEffort(memory: EffortMemory, provider: string, model: string): string | undefined {
@@ -24,7 +33,7 @@ export function applyEffort(memory: EffortMemory, provider: string, model: strin
 }
 
 /** 目标模型的 `reasoning.efforts` 是否含该级别 */
-export function advertisesEffort(groups: readonly ModelProviderGroup[], provider: string, model: string, effort: string): boolean {
+export function advertisesEffort(groups: readonly EffortCatalogGroup[], provider: string, model: string, effort: string): boolean {
     const group = groups.find((g) => g.id === provider)
     if (!group) return false
     const entry = group.models.find((m) => m.id === model)
@@ -44,7 +53,7 @@ export function classifyTransition(
     prev: ModelSelection | null,
     next: ModelSelection,
     memory: EffortMemory,
-    groups: readonly ModelProviderGroup[],
+    groups: readonly EffortCatalogGroup[],
     defaultHigh: boolean,
 ): Transition {
     if (prev !== null && prev.provider === next.provider && prev.model === next.model) {

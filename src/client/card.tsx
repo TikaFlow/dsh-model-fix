@@ -1,6 +1,6 @@
-/** 模型参数填充卡片（浏览器半）：复刻官方插件卡的可折叠卡片。六处挂载点共用同一外壳，差异只有折叠态策略与是否允许折叠。
+/** 模型参数填充卡片（浏览器半）：复刻官方插件卡的可折叠卡片。五处挂载点共用同一外壳，差异只有折叠态策略与是否允许折叠。
  * 本文件只做**卡片外壳的编排**：草稿与保存、写回动作、二次确认、瓦片与 footer 渲染。展开体瓦片顺序由 TILE_ORDER 单一分发，手风琴：默认收起、同时只开一个。
- * 编辑只改本地草稿，「保存」才经 settings scope 原子写当前版本快照键；本机设置那 11 项例外（点一下即写 localStorage）。
+ * 编辑只改本地草稿，「保存」才经 settings scope 原子写当前版本快照键；本机设置那 10 项例外（点一下即写 localStorage）。
  * 样式数值见 `card-styles.ts`，行为细节见 docs/decisions-ui.md「卡片与编排」 */
 
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'

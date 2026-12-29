@@ -1,24 +1,23 @@
 // client/session-status-inject.ts 纯函数测试（显式传版本，不依赖 window）
-import { sessionStatusInject } from '@/client/session-status-inject'
+import { sessionStatusInject, sessionStatusServiceKey } from '@/client/session-status-inject'
 import { check } from '@test/helper'
 
 export function run(): void {
-    check('新宿主追加会话状态服务',
-        sessionStatusInject(['uiSession', 'sessions'], '0.2.3-alpha.1').join(',')
+    check('0.3.0-rc.1 注入点号键',
+        sessionStatusInject(['uiSession', 'sessions'], '0.3.0-rc.1').join(',')
         === 'uiSession,sessions,uiSession.sessionStatus')
-    check('新宿主后续版本同样追加',
-        sessionStatusInject(['uiSession', 'sessions'], '0.2.3').join(',')
-        === 'uiSession,sessions,uiSession.sessionStatus')
-    check('旧宿主维持原列表',
-        sessionStatusInject(['uiSession', 'sessions'], '0.2.2-rc.5').join(',')
-        === 'uiSession,sessions')
-    check('版本未知按未达处理',
-        sessionStatusInject(['uiSession', 'sessions'], undefined).join(',')
-        === 'uiSession,sessions')
+    check('0.4.0-alpha.1 起注入冒号键',
+        sessionStatusInject(['uiSession', 'sessions'], '0.4.0-alpha.1').join(',')
+        === 'uiSession,sessions,uiSession:sessionStatus')
+    check('最新版沿用冒号键',
+        sessionStatusInject(['uiSession', 'sessions'], '0.4.1-alpha.1').join(',')
+        === 'uiSession,sessions,uiSession:sessionStatus')
+    check('版本未知按未达处理（点号键）',
+        sessionStatusServiceKey(undefined) === 'uiSession.sessionStatus')
     check('不改传入数组',
         (() => {
             const base = ['uiSession', 'sessions']
-            sessionStatusInject(base, '0.2.3-alpha.1')
+            sessionStatusInject(base, '0.4.0-alpha.1')
             return base.length === 2
         })())
 }

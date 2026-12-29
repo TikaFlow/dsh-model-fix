@@ -1,8 +1,8 @@
 # 宿主契约：浏览器半服务面
 
-契约基线 devDep `0.2.1-rc.2`（差异见 `drift.md`）；本片覆盖 slots、locale、configForms、会话与布局类服务。
+契约基线 devDep `0.3.0-rc.1`（差异见 `drift.md`）；本片覆盖 slots、locale、configForms、会话与布局类服务。
 
-## slots：六席注册
+## slots：五席注册
 
 `ctx.slots`（`DSH/packages/client/ui-renderer/src/client/registry.ts`，`SlotRegistry`）。
 
@@ -10,14 +10,13 @@
 - `inject(key, callback)`：回调返回清理函数（可生成器做原子装卸），内部包 effect。带 inject 的 register 重载用 `BaseOptions{ name; children?; store?; locale?; registrant? }`，**没有 binding 对象参数**；工厂参数按席位类型给 `sessionId` 或 `sessionId | undefined`，声明 store 时追加 `actions`。
 - props 合成：`hooks` 被渲染器绑成 `use<Name>` 选择器 hook（组件看不到裸 observable）；**只有 `register({ locale: NS })` 声明了命名空间，props 上才出现 `t`**。
 - 条目字段（`KindOptions`）：list `{ id; order?; label?; priority? }`、keyed `{ key; priority? }`、chain `{ select; priority? }`；`SlotLabel = string | (() => string)`（每次渲染求值）。keyed 拼接 `rowConfigKey(bundle, rowId) = \`${bundle}#${rowId}\`` ⇒ 本仓 `${PLUGIN_NAME}#${PLUGIN_NS}` 逐字成立。
-- 本仓六席：
+- 本仓五席：
 
 | slot key | SlotMap 定义 | kind | 条目字段 |
 | --- | --- | --- | --- |
 | `settings.models.footer` | `DSH/packages/client/ui-settings-models/src/client/slot-contract.ts`（**不在 ui-settings**，搜定义别漏） | list | `id` / `order?` / `label?` / `priority?` |
 | `plugins.bundle.config` | `DSH/packages/client/ui-plugin-manager/src/client/slot-contract.ts`（owner props `PluginConfigViewProps`） | keyed | `key`（包名）/ `priority?` |
 | `plugins.row.config` | 同上（JSDoc：keyed by `<package>#<row id>`） | keyed | 同上 |
-| `settings.plugins.tab` | `DSH/packages/client/ui-settings/src/client/contract/slots.ts` | list | `id` / `order?` / `label?` / `priority?` |
 | `conversation.input.left` | `DSH/packages/client/ui-conversation/src/client/contract/slots.ts`（无 owner props） | list | `id` / `order?` / `label?` / `priority?` |
 | `settings.launcher` | `DSH/packages/client/ui-settings/src/client/contract/slots.ts`（owner props `SettingsLauncherOwnerProps`） | single | `priority?`（遮蔽用） |
 
@@ -31,8 +30,9 @@
 - `register(ns, dicts)` 返回幂等 disposer；**重复注册抛错** ⇒ 一律经 `ctx.effect` 挂。
 - `bind(ns)` 每 ns 缓存同一函数引用（身份稳定，可放 label thunk 依赖数组）；`bind` 出来的 `t` **按调用时刻的语言求值**，故语言切换后要重渲才能拿到新文案。
 - `subscribe(fn)` / `getSnapshot()` 是 LocaleFace 契约（快照带 `revision`，变更才换引用）；退订挂自己的 `ctx.effect`。
-- 本仓私接面（非公开类型面，宿主改名即静默失效）：`ctx.locale` 实例上的 `dicts`、`publish`、`snapshot`——因 `register` 禁止同 ns+locale 重复注册，改宿主既有词条值只能 mutate 已注册对象再手动 `publish`。第二层键是 `localeKey()` 的小写结果（`'zh'`）。`src/client/locale-patch.ts` 即走这条路改宿主 `model` NS 的 `effort.providerDefault`（宿主 `ModelSelect.tsx` 自合成的 Default 伪菜单项取该词条，不经数据层，Node 半遮蔽碰不到）。该词条的宿主原值在首次 patch 时快照，开关关闭与卸载均按快照还原，不写死原文；快照取不到（词典或词条缺席）时按宿主现有原值 `Default` 兜底，本地化开启会写入译文、卸载再还原为 `Default`。本仓以本地 `LocaleRuntimeHack` 接口 + `as unknown as` 转换。
-- 类型面（`DSH/packages/client/ui-slots/src/index.ts`）：`LocaleNamespaceMap` 声明合并点（`src/client/locale-keys.ts` 扩展）、`Translate<K>`；调用形态 `t(key, params?)`。官方范本：`label: () => t('…')` + `locale: NS` + `ctx.effect(() => ctx.locale.register(NS, { zh, en }))`。
+- 本仓私接 `ctx.locale` 实例的 `dicts` / `publish` / `snapshot`（本地 `LocaleRuntimeHack` + `as unknown as`；第二层键取 `localeKey()` 小写）：`register` 禁止同 ns+locale 重复注册，故改宿主词条只能 mutate 已注册对象再 `publish`。
+- `src/client/locale-patch.ts` 借此改宿主 `model` NS 的 `effort.providerDefault`（`ModelSelect.tsx` 自合成 Default 伪菜单项，不经数据层）；首次 patch 快照原值，关闭/卸载按快照还原，缺失兜底 `Default`。
+- 类型面（`DSH/packages/client/ui-slots/src/client/index.ts`）：`LocaleNamespaceMap` 声明合并点（`src/client/locale-keys.ts` 扩展）、`Translate<K>`；调用形态 `t(key, params?)`。官方范本：`label: () => t('…')` + `locale: NS` + `ctx.effect(() => ctx.locale.register(NS, { zh, en }))`。
 
 ## configForms：配置表单
 
@@ -58,13 +58,13 @@
 ## document.title：宿主 DocumentTitle 独占
 
 - `dsh-client-ui-layout` 的 `DocumentTitle`（`lib/client.js` 的 `DocumentTitle` / `AppFrame`）是 `AppFrame` 内置子组件，**无 slot、无服务、无 hook** 可供插件接入。它在 `useEffect` 里写标题：主视图（`activePanelId === null`）且有 mainView 会话时 `document.title = \`${session.title} — ${productTitle}\``，否则写 `productTitle`；依赖 `[productTitle, title]`，卸载时复位。
-- 本仓 `src/client/title-indicator.ts` 以 `MutationObserver` 在宿主写入后叠 emoji 前缀（手法见 `decisions-ui.md`）；宿主改写入方式须复核（见 `drift.md`）。
+- 本仓 `src/client/title-indicator.ts` 以 `MutationObserver` 在宿主写入后叠 emoji 前缀；宿主改写入方式须复核（见 `drift.md`）。
 
 ## uiSession：主视图会话与会话状态
 
 - `ctx.uiSession`（类 `UiSession`）：缺席则静默 PENDING（按钮按空闲显示）。`adapter.current.props.sessionId` 即**当前主视图会话**；子智能体被打开时 mainView 落到子会话上 ⇒ 主视图会话可以是子智能体。
 - `sessionStatus`：`Map<SessionId, { running; pendingInteraction; completionUnread }>`。宿主工作区会话行的状态判定（`ui-workspace/src/client/rows/Rows.tsx` 的 `sessionStatuses`，**未导出**）依次为 pendingInteraction → `warning`、running → `ongoing`、子智能体在跑 → `ongoing`、`completionUnread` → `done`、其余 `idle`；本仓本地复刻同一套判定，状态文案沿用 `ui-workspace/src/client/locales.ts` 的 `status.*` 键。
-- **状态源分版**（≥ `0.2.3-alpha.1`）：`sessionStatus` 拆成独立服务 `uiSession.sessionStatus`，读取它的 fiber 须在 inject 声明该名（否则抛 `cannot get property ... without inject`）；旧宿主是 `UiSession` 字段，声明该名会永久 PENDING。本仓按宿主版本二选一构造 inject（`src/client/session-status-inject.ts`），读取表达式两版相同。
+- 会话状态为独立服务，注入键 `0.3.x` 为 `'uiSession.sessionStatus'`、`0.4.0-alpha.1` 起为 `'uiSession:sessionStatus'`；`src/client/session-status-inject.ts` 按版本二选一（未知按点号键）并就地声明 `SessionStatusSource` 最小面；属性访问 `ctx.uiSession.sessionStatus` 不变。
 - `completionUnread` 只给**非主视图**会话置（`isMain` = `retainedBy.mainView > 0`）。
 - 层级事实：`origin === 'subagent'` 才标记子智能体（**fork 子会话也带 `parentId` 但 origin 不是它**）；`parentId` 只到**直接父**（list 只透传 header 一层），父目录未物化时 retain 回退分支不写它 ⇒ 该窗口内按当前会话显示。工作区不渲染子智能体行 ⇒ 永显示主视图会话行。会话标题取 `byId[id].displayTitle`（持久化标题 → descriptor label → 会话 id）。
 - 子智能体目录投影 `subagentCatalog` 只在 `@deepseek-ai/dsh-subagent` 的类型面声明（该包会把 Node 侧 `ctx.sessions` 增补带进来），本仓按契约复制最小面。
@@ -82,9 +82,7 @@
 - 切页签派发宿主页签按钮的原生 click：宿主 `actions.setView` 只经 slot 内部 store 绑定下发，插件侧不可达。
 - 页签条锚点 `[data-conversation-tabs]`，其内首枚 `button[role="tab"]` 即「对话」（宿主 `conversation.view` 席位按 `order` 排，`ui-chat` 的 `chat` 为 order 0；宿主若调整该 order，本定位即失效）。
 
-## primitives：`Tooltip.side` 的四向断言与 `TerminalBlock.copyText`
+## primitives：`Tooltip.side` 与 `TerminalBlock.copyText`
 
 - `TerminalBlock` 的复制按钮默认只在「非后台、已结束且有输出」时渲染，复制载荷为 `copyText ?? output`；传 `copyText` 即常显（含在途与空输出期），本仓传记录区正文 `output`，不含 cwd / command 抬头。
-- `Tooltip.side` 取值全集 `right | left | bottom | top`；**devDep 类型基线（`0.2.1-rc.2`）的 prop 类型只有 `right | bottom | top`**，`left` 是宿主 `0.2.1-rc.3` 才加的。
-- 故 `src/client/floating-buttons.tsx` 声明本地 `TooltipSide` 四向全集，传参时按宿主 prop 类型断言（`side={props.side as 'right' | 'bottom' | 'top'}`）：运行时值原样传下去，不支持 `left` 的宿主按自身默认方向退化（不崩）。
-- 这条断言的漂移 typecheck 抓不到（类型来自本仓 devDep）⇒ 升宿主时复核：prop 类型是否已含 `left`（含则去掉断言）。
+- `Tooltip.side` 取值全集 `right | left | bottom | top`；devDep 类型基线已对齐 `0.3.0-rc.1`，直接导入宿主导出的 `TooltipSide` 类型，`src/client/floating-buttons.tsx` 无需本地联合或断言。

@@ -1,4 +1,4 @@
-// subagent.ts 纯逻辑测试：pre-step 切路由、request 并预算、旧宿主兜底、卸载
+// subagent.ts 纯逻辑测试：pre-step 切路由、request 并预算、异常兜底、卸载
 import type { Context } from '@deepseek-ai/cordis'
 import type { LlmCallConfig, LlmCallConfigAdapterDefaults, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -74,8 +74,6 @@ function makeCtx(init: {
     parentOf?: (id: string) => Agent | undefined
     projections?: ProjectionStub
     getThrows?: boolean
-    /** 宿主版本；undefined 表示读不到 */
-    hostVersion?: string
 }) {
     const warns: string[] = []
     const listeners = new Map<string, unknown>()
@@ -90,10 +88,6 @@ function makeCtx(init: {
                 if (init.describeThrows === true) throw new Error('describe 不可用')
                 return [{ ns: HOST_MODEL_SELECTION_NS, value: init.hostSelection }]
             } }
-        }
-        if (name === 'pluginPackages') {
-            if (init.hostVersion === undefined) return undefined
-            return { packageOf: () => ({ version: init.hostVersion }) }
         }
         return undefined
     }
@@ -194,19 +188,12 @@ interface RunInit {
     parentOf?: (id: string) => Agent | undefined
     projections?: ProjectionStub
     getThrows?: boolean
-    /** 宿主版本；不传默认新宿主（≥ HOST_MODEL_SELECT_SINCE） */
-    hostVersion?: string
 }
 
 /** 宿主侧默认值：本步选择 `dsr`（无档位），请求种子 `dsr`（无预算），裁决 `enter` */
 const HOST_MODEL: HostModelSelection = { provider: 'pi', model: 'dsr' }
 const HOST_CONFIG: LlmCallConfig = { provider: 'pi', model: 'dsr' }
 const HOST_DECISION: PreStepDecision = { kind: 'enter', messages: [] }
-
-/** 新宿主（≥ 起点）：走「pre-step 切路由 + request 只并预算」 */
-const NEW_HOST = '0.2.2-alpha.2'
-/** 旧宿主（< 起点）：走「request 内覆盖路由 + 并预算」 */
-const OLD_HOST = '0.2.1-rc.3'
 
 /** 以指定配置装载插件，返回两个注入面的派发器 */
 function mount(init: RunInit) {
@@ -220,7 +207,7 @@ function mount(init: RunInit) {
         parentOf: init.parentOf,
         projections: init.projections,
         getThrows: init.getThrows,
-        hostVersion: 'hostVersion' in init ? init.hostVersion : NEW_HOST})
+    })
     installSubagentFollowParent(stub.ctx)
     const hostModel = init.hostModel ?? HOST_MODEL
     const hostConfig = init.host ?? HOST_CONFIG
@@ -253,46 +240,23 @@ function mount(init: RunInit) {
         dispatchRequest,
         /** 本步被切过去的路由（跟随判据：宿主命令面调用记录） */
         selectsOf: () => init.agent.model.calls,
-        /** 新宿主一步：`agent/pre-step` 严格先于 `agent/request` */
+        /** 一步：`agent/pre-step` 严格先于 `agent/request` */
         step: async () => ({ decision: await dispatchPreStep(), request: await dispatchRequest() })}
 }
 
 export async function run(): Promise<void> {
     const subagent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
 
-    // ---------- 注册面：按宿主版本决定注册形态 ----------
+    // ---------- 注册面 ----------
     const mounted = mount({ agent: subagent })
-    check('installSubagentFollowParent: 新宿主注册 agent/request + agent/pre-step，且都 prepend 为真',
+    check('installSubagentFollowParent: 注册 agent/request + agent/pre-step，且都 prepend 为真',
         mounted.stub.listenerOf('agent/request') !== undefined
         && mounted.stub.listenerOf('agent/pre-step') !== undefined
         && mounted.stub.sizeOf() === 2
         && stable(mounted.stub.optionsOf('agent/request')) === stable({ prepend: true })
         && stable(mounted.stub.optionsOf('agent/pre-step')) === stable({ prepend: true }))
 
-    const mountedOld = mount({ agent: subagent, hostVersion: OLD_HOST })
-    check('installSubagentFollowParent: 旧宿主只注册 agent/request（不注册 agent/pre-step）',
-        mountedOld.stub.listenerOf('agent/request') !== undefined
-        && mountedOld.stub.listenerOf('agent/pre-step') === undefined
-        && mountedOld.stub.sizeOf() === 1
-        && stable(mountedOld.stub.optionsOf('agent/request')) === stable({ prepend: true }))
-
-    const mountedUnknown = mount({ agent: subagent, hostVersion: undefined })
-    const mountedBad = mount({ agent: subagent, hostVersion: 'not-a-version' })
-    check('installSubagentFollowParent: 宿主版本未知或非法 → 按旧宿主注册（不空转新面）',
-        mountedUnknown.stub.listenerOf('agent/pre-step') === undefined
-        && mountedBad.stub.listenerOf('agent/pre-step') === undefined
-        && mountedUnknown.stub.listenerOf('agent/request') !== undefined
-        && mountedBad.stub.listenerOf('agent/request') !== undefined)
-
-    const mountedEdge = mount({ agent: subagent, hostVersion: '0.2.2-alpha.1' })
-    const mountedSince = mount({ agent: subagent, hostVersion: '0.2.2-alpha.2' })
-    const mountedStable = mount({ agent: subagent, hostVersion: '0.3.0' })
-    check('installSubagentFollowParent: 版本阈值取 ≥ HOST_MODEL_SELECT_SINCE（差一个修订号即换形态）',
-        mountedEdge.stub.listenerOf('agent/pre-step') === undefined
-        && mountedSince.stub.listenerOf('agent/pre-step') !== undefined
-        && mountedStable.stub.listenerOf('agent/pre-step') !== undefined)
-
-    // ---------- 新宿主一步：路由经 agent.model.select() 切换，预算在 agent/request ----------
+    // ---------- 一步：路由经 agent.model.select() 切换，预算在 agent/request ----------
     {
         const agent = makeAgent({ origin: undefined, parentSession: 'p1' })
         const top = await mount({
@@ -325,7 +289,7 @@ export async function run(): Promise<void> {
             host: { provider: 'pi', model: 'dsr', reasoningEffort: 'low', maxTokens: 4096 } as LlmCallConfig,
             hostModel: { provider: 'pi', model: 'dsr', reasoningEffort: 'low' }
         }).step()
-        check('跟随：本步选择与父路由有差异 → agent.model.select() 切过去；裁决原样透传，request 不碰路由项（新宿主校验要求）',
+        check('跟随：本步选择与父路由有差异 → agent.model.select() 切过去；裁决原样透传，request 不碰路由项（宿主校验要求）',
             stable(agent.model.calls) === stable([{ provider: 'pi', model: 'parent-model', reasoningEffort: 'high' }])
             && follow.decision.kind === 'enter'
             && stable(follow.request) === stable({ provider: 'pi', model: 'dsr', reasoningEffort: 'low', maxTokens: 4096 }))
@@ -487,47 +451,6 @@ export async function run(): Promise<void> {
             && stable(agent2.model.calls) === stable([{ provider: 'pi', model: 'parent-model', reasoningEffort: 'high' }]))
     }
 
-    // ---------- 旧宿主：同一份 agent/request 里覆盖路由 + 并预算 ----------
-    {
-        const agent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
-        const legacy = mount({
-            agent,
-            hostVersion: OLD_HOST,
-            config: { followParent: true },
-            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high', maxTokens: 8192 } } }),
-            host: { provider: 'pi', model: 'dsr', reasoningEffort: 'low', maxTokens: 4096 } as LlmCallConfig})
-        const result = await legacy.dispatchRequest()
-        check('旧宿主：agent/request 一步完成「覆盖路由三项 + 并预算」（无 select 面可用）',
-            stable(result) === stable({ provider: 'pi', model: 'parent-model', reasoningEffort: 'high', maxTokens: 7372 })
-            && agent.model.calls.length === 0
-            && legacy.warns.length === 0)
-    }
-
-    {
-        const agent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
-        const legacy = mount({
-            agent,
-            hostVersion: OLD_HOST,
-            config: { followParent: true },
-            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model', reasoningEffort: 'high', maxTokens: 2048 } } }),
-            host: { provider: 'pi', model: 'dsr', maxTokens: 4096 } as LlmCallConfig})
-        const result = await legacy.dispatchRequest()
-        check('旧宿主：预算规则与新宿主同源（父预算更小则取父的）',
-            stable(result) === stable({ provider: 'pi', model: 'parent-model', reasoningEffort: 'high', maxTokens: 2048 }))
-    }
-
-    {
-        const agent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
-        const legacy = mount({
-            agent,
-            hostVersion: OLD_HOST,
-            config: { followParent: false },
-            parentOf: () => makeAgent({ header: { config: { provider: 'pi', model: 'parent-model' } } })})
-        const result = await legacy.dispatchRequest()
-        check('旧宿主：未开跟随 → 原样放行',
-            stable(result) === stable({ provider: 'pi', model: 'dsr' }))
-    }
-
     // ---------- 异常兜底 ----------
     const projThrowsAgent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
     const projThrows = mount({
@@ -618,14 +541,14 @@ export async function run(): Promise<void> {
         && broken.warns.length === 0)
 
     // ---------- 卸载：监听随子 fiber 卸载自动摘除（ctx.on 内部即 fiber.effect） ----------
-    const unloadLegacy = mount({ agent: subagent, config: { followParent: true }})
-    unloadLegacy.stub.disposeEffects()
-    const unloadNewAgent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
-    const unloadNew = mount({ agent: unloadNewAgent, config: { followParent: true }})
-    await unloadNew.step()
-    unloadNew.stub.disposeEffects()
+    const unloadIdle = mount({ agent: subagent, config: { followParent: true }})
+    unloadIdle.stub.disposeEffects()
+    const unloadSteppedAgent = makeAgent({ origin: 'subagent', parentSession: 'p1' })
+    const unloadAfterStep = mount({ agent: unloadSteppedAgent, config: { followParent: true }})
+    await unloadAfterStep.step()
+    unloadAfterStep.stub.disposeEffects()
     check('卸载：两条监听随 fiber 卸载一并摘除',
-        unloadLegacy.stub.sizeOf() === 0 && unloadNew.stub.sizeOf() === 0)
+        unloadIdle.stub.sizeOf() === 0 && unloadAfterStep.stub.sizeOf() === 0)
 
     // 收尾把配置源放回默认，避免影响其余模块
     setConfigSource(() => DEFAULT_CONFIG)

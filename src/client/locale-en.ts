@@ -4,7 +4,6 @@ import type { CardKey } from '@/client/locale-keys'
 
 export const en: Record<CardKey, string> = {
     title: 'Model field auto-fill',
-    tabLabel: 'Model fill',
     description: 'Configure how the plugin handles provider models, the scope it applies to, and how it behaves in the UI.',
     colAutoFill: 'Auto fill',
     colAllowUpdate: 'Allow update',
@@ -162,7 +161,7 @@ export const en: Record<CardKey, string> = {
     catalogFreshnessPrefix: 'Cache updated: ',
     star: 'Star',
     feedback: 'Feedback',
-    issueBody: '--Describe the problem in one sentence--\n\n### What happened\n\n### Environment\n- Plugin version: {version}\n- DSH version: --e.g. 0.2.0--\n- OS: --e.g. Windows 11--\n\n### Steps to reproduce\n1. --What you did first--\n2. --What you did next--\n\n### Expected behavior',
+    issueBody: '--Describe the problem in one sentence--\n\n### What happened\n\n### Environment\n- Plugin version: {version}\n- DSH version: --e.g. 0.3.0-rc.1--\n- OS: --e.g. Windows 11--\n\n### Steps to reproduce\n1. --What you did first--\n2. --What you did next--\n\n### Expected behavior',
     // 输入框工具行的两枚 chip：常驻入口 + 跟随状态灯（亮绿＝实际生效中、灰＝未生效）
     chipModelOpt: 'Model tuning',
     chipFollowOn: 'Following',
@@ -174,7 +173,6 @@ export const en: Record<CardKey, string> = {
     colLocal: 'Local settings',
     hintLocal: 'These settings live in this browser only — they take effect instantly and do not travel to other machines.',
     rowShowInModels: 'Show in models',
-    rowShowInBuiltinPlugins: 'Show in built-in plugins',
     rowShowInComposer: 'Show in toolbar',
     rowShowFollowStatus: 'Show follow status',
     rowShowInPluginManager: 'Show in plugin manager',
@@ -184,7 +182,6 @@ export const en: Record<CardKey, string> = {
     rowShowTitleIndicator: 'Title indicator',
     rowRememberFloatPosition: 'Remember button position',
     tipShowInModels: 'Shows this plugin\'s settings card at the bottom of the Models settings page.',
-    tipShowInBuiltinPlugins: 'Shows this plugin\'s settings tab under Settings → Built-in plugins.',
     tipShowInComposer: 'Shows the "Model tuning" entry on the chat composer toolbar; clicking it opens the full settings.',
     tipShowFollowStatus: 'Shows the Follow status lamp on the toolbar (green while subagents actually follow the parent agent); clicking it toggles the setting.',
     tipShowInPluginManager: 'This plugin always shows in the plugin manager and cannot be hidden — it is the only way back into other surfaces.',

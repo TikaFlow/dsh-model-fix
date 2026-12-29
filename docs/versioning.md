@@ -37,4 +37,4 @@
 
 ## 不进快照的键
 
-本机设置 11 项只存 localStorage，不进版本快照、不升 `CONFIG_VERSION`；快照里残留的 `behavior` 段与两项 `userExperience` 键原样保留、前端不读。其默认值归 `LOCAL_DEFAULTS`，**不受台阶保护**。
+本机设置 10 项只存 localStorage，不进版本快照、不升 `CONFIG_VERSION`；快照里残留的 `behavior` 段与两项 `userExperience` 键原样保留、前端不读。其默认值归 `LOCAL_DEFAULTS`，**不受台阶保护**。

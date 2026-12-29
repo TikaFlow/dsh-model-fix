@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip, type TooltipSide } from '@deepseek-ai/dsh-client-ui-primitives'
 import { TIP_MAX_WIDTH } from '@/client/card-styles'
 import type { FloatingButton } from '@/client/floating-button'
 import { PLUGIN_NAME } from '@/shared/constants'
@@ -53,15 +53,11 @@ function centerColumn(): HTMLElement | null {
     return parent instanceof HTMLElement ? parent : null
 }
 
-/** Tooltip 的方向。宿主 `0.2.1-rc.3` 起才支持 `left`；不支持时宿主按自身默认方向退化。
- * devDep 类型基线（0.2.1-rc.2）无 `left`，故按宿主的 prop 类型断言（运行时值原样传下去）*/
-type TooltipSide = 'right' | 'left' | 'bottom' | 'top'
-
 function FloatingButtonItem(props: { button: FloatingButton; side: TooltipSide }): ReactNode {
     const state = useSyncExternalStore(props.button.subscribe, props.button.getSnapshot)
     if (!state.active) return null
     return (
-        <Tooltip label={state.title} side={props.side as 'right' | 'bottom' | 'top'} portal maxWidth={TIP_MAX_WIDTH}>
+        <Tooltip label={state.title} side={props.side} portal maxWidth={TIP_MAX_WIDTH}>
             <button
                 type="button"
                 id={`${BUTTON_ID_PREFIX}${props.button.id}`}

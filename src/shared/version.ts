@@ -10,7 +10,7 @@ interface HostPluginPackages {
 /** 版本号所在的宿主包 */
 const HOST_VERSION_PACKAGE = '@deepseek-ai/dsh-app-boot'
 
-/** 读宿主版本号；服务缺席或读不到返回 undefined */
+/** 读宿主版本号；服务缺席或读不到返回 undefined。保留供后续 Node 半版本分流（当前无消费点）。 */
 export function hostVersionNow(ctx: Context): string | undefined {
     const packages = ctx.get('pluginPackages') as HostPluginPackages | undefined
     if (packages === undefined) return undefined

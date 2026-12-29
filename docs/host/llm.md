@@ -1,6 +1,6 @@
 # 宿主契约：LLM 面
 
-契约基线 devDep `0.2.1-rc.2`（差异见 `drift.md`）；本片覆盖 `ctx.llm` 的验证请求、模型清单与 `resolveModelInfo`。
+契约基线 devDep `0.3.0-rc.1`（差异见 `drift.md`）；本片覆盖 `ctx.llm` 的验证请求、模型清单与 `resolveModelInfo`。
 
 ## 验证请求
 
@@ -20,8 +20,8 @@
 
 - `listProviders()` 同步、当前全部活路由；`listModels(provider)` 直穿 adapter 无缓存，provider 未注册抛 `NO_ADAPTER`（剪枝须当「读不到」）。本仓只用这两项采集记忆剪枝的存活清单。
 - `LlmRuntime` 的方法是原型方法、可用实例自有属性遮蔽 ⇒ 本仓遮 `resolveModelInfo`（唯一一处，见 `runtime.md`）。**宿主若把它改成箭头函数类字段，遮蔽失效**。
-- UI 模型目录唯一生成链路（`DSH/packages/api/session-controller/src/types/catalog.ts`）：`buildModelCatalog` 逐 provider `listModels` + `resolveModelInfo`，末了滤掉模型数为 0 的组 ⇒ 返回空清单即组从目录消失。本仓刻意不用它：逐模型 `resolveModelInfo` 可能打网络，且默认参数求值执行未 inject 的 `ctx.agentDefaultModel`。
-- 目录刷新由浏览器侧宿主服务负责：`llm/adapters-updated`、`settings/document-updated`、`credentials/record-updated`、`credentials/reference-updated` 任一到达即 `catalog.refresh()` ⇒ 插件改开关 / 配密钥后 UI 自动重取，零事件接线。
+- UI 模型目录唯一生成链路（`DSH/packages/api/settings-controller/src/models.ts`）：`buildModelCatalog` 逐 provider `listModels` + `resolveModelInfo`，末了滤掉模型数为 0 的组 ⇒ 返回空清单即组从目录消失。本仓刻意不用它：逐模型 `resolveModelInfo` 可能打网络，且默认参数求值执行未 inject 的 `ctx.agentDefaultModel`。
+- 目录刷新由浏览器侧宿主服务负责：`llm/adapters-updated`、`llm/models-updated`、`settings/document-updated`、`credentials/record-updated`、`credentials/reference-updated` 任一到达即 `catalog.refresh()` ⇒ 插件改开关 / 配密钥后 UI 自动重取，零事件接线。
 - `llm/adapters-updated`：provider 拓扑变化在每个 commit 点（含 dispose）触发，payload-free ⇒ 到达时拓扑已是新的。模型级增删不触发它 ⇒ 记忆剪枝除挂它外还挂 `settings/document-updated(llm-pi-ai)`。
 
 ## `resolveModelInfo`：档位显示名的唯一出口

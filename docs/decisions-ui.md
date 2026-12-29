@@ -20,10 +20,10 @@ UI 数值的唯一出处是 `src/client/card-styles.ts`；宿主契约见 `docs/
 ## 本机设置
 
 - **判据：Node 半一次都不读**。
-- **11 项**：`behavior` 全组七项、`rememberEfforts` / `defaultHigh`、标题指示器、记住悬浮按钮位置。
+- **10 项**：`behavior` 全组六项、`rememberEfforts` / `defaultHigh`、标题指示器、记住悬浮按钮位置。
 - **键位** `${PLUGIN_NS}.<kebab>`，权威表 `LOCAL_STORAGE_SUFFIX`；**值只认 `"true"` / `"false"`**，其余落该键默认，单键损坏不连累其他键。
 - **播种一次性、先于任何读取**，等首个 `ready` 帧才写（`loading` 期间 `value` 回落 `DEFAULT_CONFIG`），逐键「缺席才写」。
-- **快照旧值惰性保留**，不升 `CONFIG_VERSION`；手改 `cordis.patch.yml` 的这九键不再生效。
+- **快照旧值惰性保留**，不升 `CONFIG_VERSION`；手改 `cordis.patch.yml` 的这八键不再生效。
 - **一个瓦片装完**（`colLocal`）：点一下立即生效，不进草稿 / 脏检测，不受 `writable` 门控。
 - **存储访问只有一处实现**（`local-store.ts`）；`session-view.ts` 读的 `dsh.conversation.*` 是宿主的键。
 - **`applyGroup` 保留组内非行键**：否则会写出缺键快照、触发规范化重写。

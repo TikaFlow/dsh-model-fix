@@ -1,4 +1,4 @@
-/** 本机设置：11 项只存 localStorage，不进 settings 快照。取舍见 docs/decisions-ui.md「本机设置」。 */
+/** 本机设置：10 项只存 localStorage，不进 settings 快照。取舍见 docs/decisions-ui.md「本机设置」。 */
 
 import { DEFAULT_CONFIG } from '@/shared/config-schema'
 import { createLocalRecord, type LocalRecord, type StorageLike, resolveStorage, readRaw, writeRaw, watchStorage, STORE_PREFIX } from '@/client/local-store'
@@ -8,7 +8,6 @@ import type { Flags } from '@/client/model'
 /** 顺序即瓦片内的渲染顺序 */
 export const LOCAL_FLAG_IDS = [
     'showInModels',
-    'showInBuiltinPlugins',
     'showInComposer',
     'showFollowStatus',
     'showInFloat',
@@ -24,7 +23,6 @@ export type LocalFlagId = (typeof LOCAL_FLAG_IDS)[number]
 
 export const LOCAL_STORAGE_SUFFIX: Readonly<Record<LocalFlagId, string>> = {
     showInModels: 'show-in-models',
-    showInBuiltinPlugins: 'show-in-builtin-plugins',
     showInComposer: 'show-in-composer',
     showFollowStatus: 'show-follow-status',
     showInFloat: 'show-in-float',
@@ -41,7 +39,6 @@ export type LocalFlags = { readonly [K in LocalFlagId]: boolean }
 /** 播种来源 `[组, 键]`；`null` 表示快照无对应字段 */
 export const LOCAL_SNAPSHOT_SOURCE: Readonly<Record<LocalFlagId, readonly [group: 'behavior' | 'userExperience', key: string] | null>> = {
     showInModels: ['behavior', 'showInModels'],
-    showInBuiltinPlugins: ['behavior', 'showInBuiltinPlugins'],
     showInComposer: ['behavior', 'showInComposer'],
     showFollowStatus: ['behavior', 'showFollowStatus'],
     showInFloat: ['behavior', 'showInFloat'],

@@ -1,6 +1,6 @@
 /** 浏览器半入口（dsh.client 声明的 web 侧 cordis 插件）。宿主 settings 面为 ctx.configForms，经 makeScope 包装后供卡片与记忆监听消费。
- * 六处席位一律经 `ctx.slots.inject` 注册的原因见 docs/decisions-ui.md「卡片与编排」。
- * 其中两席（插件详情页 / 组件实例页）在此直接注册；另三个 slot 承载的四个部件受本机设置支配，由 visibility.tsx 编排；末席 `settings.launcher` 由 classic-setting.tsx 遮蔽宿主账号入口。 */
+ * 五处席位一律经 `ctx.slots.inject` 注册的原因见 docs/decisions-ui.md「卡片与编排」。
+ * 其中两席（插件详情页 / 组件实例页）在此直接注册；另两个 slot 承载的三个部件受本机设置支配，由 visibility.tsx 编排；末席 `settings.launcher` 由 classic-setting.tsx 遮蔽宿主账号入口。 */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // ctx.slots 服务面（SlotRegistry）

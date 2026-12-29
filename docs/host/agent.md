@@ -1,12 +1,11 @@
 # 宿主契约：子智能体与档位自调注入面
 
-契约基线 devDep `0.2.1-rc.2`（差异见 `drift.md`）。
+契约基线 devDep `0.3.0-rc.1`（差异见 `drift.md`）。
 
 ## `agent/pre-step` 与 `agent/request`：子智能体路由改写
 
-- **旧宿主（< `0.2.2-alpha.2`）**：`agent/request` 瀑布（`DSH/packages/core/agent/src/runtime-types.ts`）：`'agent/request'(this: Scoped<Agent>, payload: { agent; turn; step; signal }, next)`；派发器把 `payload.agent` 覆盖为运行期 Agent。种子配置被 `deepFreeze(structuredClone(...))`（`DSH/packages/core/agent-loop/src/agent.ts` 的 `prepareRequest`）⇒ **中间件只能返回新对象**；`next()` 返回的是本次请求实际生效的 `LlmCallConfig`。本仓 `{ prepend: true }` 钉最外层：`handler` 内 `await next()` 拿种子配置（未被更内层钩子改写）再决定覆盖。
-- **新宿主（≥ `0.2.2-alpha.2`）**：路由改在 `agent/pre-step` 瀑布里做，签名 `(payload: { agent; messages; turn; step; signal; modelSelection }, next: () => Promise<PreStepDecision>) => Promise<PreStepDecision>`；`PreStepDecision` 两形：`{ kind: 'reject' }` / `{ kind: 'enter'; messages; startsRequestSeries? }`。本仓只读 `kind`，裁决原样透传。切路由经 `agent.model.select({ provider, model, reasoningEffort? })`（`DSH/packages/core/agent/src/runtime-types.ts` 的 `Model` 接口）；`agent/request` 只并输出预算，不碰路由三项（碰了宿主校验 throw、该步失败）。
-- 两版分流：宿主版本 ≥ `HOST_MODEL_SELECT_SINCE` 走新宿主形态，否则旧形态；版本读不到按未达处理。
+- 路由改写固定在 `agent/pre-step` 瀑布：`(payload: { agent; messages; turn; step; signal; modelSelection }, next: () => Promise<PreStepDecision>) => Promise<PreStepDecision>`；`PreStepDecision` 两形：`{ kind: 'reject' }` / `{ kind: 'enter'; messages; startsRequestSeries? }`。本仓只读 `kind`，裁决原样透传。切路由经 `agent.model.select({ provider, model, reasoningEffort? })`（`DSH/packages/core/agent/src/runtime-types.ts` 的 `Model` 接口）；`agent/request` 只并输出预算，不碰路由三项（碰了宿主校验 throw、该步失败）。
+- 种子配置被 `deepFreeze(structuredClone(...))`（`DSH/packages/core/agent-loop/src/agent.ts` 的 `prepareRequest`）⇒ 中间件只能返回新对象；两处监听均 `{ prepend: true }` 钉最外层。
 - 全局覆盖靠 scope 过滤器（`scopeOf(ctx) === undefined` 全局收事件）⇒ 插件根 ctx 单个监听覆盖全部 Agent。`ctx.on` 的 `prepend` 选项：钩子表全局一张按注册先后排（outermost-first）⇒ HMR 重载后仍钉最外层。
 - `agents` 服务（`DSH/packages/core/agent/src/index.ts`）：`get(id)` 返回**富面 Agent**（含 `options / session / ctx`）——`@deepseek-ai/dsh-agent/types` 子路径只导出精简 `{ id }`，必须包根导入。**本仓不引该包**（包根类型顶掉浏览器半 `ctx.sessions`，见 `imports.md`），在 `src/subagent.ts` 复制只读的 `session.header` / `requestHeader()` / `options` / `model.select()`，经子 fiber 注入。
 - 会话头与请求头（`DSH/packages/core/session/src/{types,index}.ts`）：`SessionHeader{ parentSession?; origin?: 'subagent' }`；`requestHeader(): EpochHeader{ config; adapterDefaults?; tools?; system? } | undefined`——**只反映父已发过的请求**（请求真正被准备时才写）。`adapterDefaults?.reasoningEffort === true` 表示档位是适配器默认值、本仓视为「未选」。
@@ -20,5 +19,5 @@
 
 - **`tools`**（`DSH/packages/core/tools/src/index.ts`）：`register(definition)` 返回同步 disposer，同名重复注册抛错。`definition`：`name / description（必填）/ parameters / output{ schema; render } / execute(args, exec)`——**register 不做参数校验**，信任边界在工具自己；`exec` 给 `signal` 与 `agent?`。`execute` 抛错的宿主处置未确认，故本仓按「可能不捕获」防御：读宿主投影/请求头失败归 `undefined`、工具回 `no-route`，不让异常冒泡出 `execute`。
 - **`systemPrompt`**（`DSH/packages/core/system-prompt/src/index.ts`）：`section({ name, order, text })`，重名抛错；宿主 order 序列 `MCP_SERVERS=3100`、`TOOLS_SDK=5000`，本插件用 `order: 3200` 落位其间。`text` 可为函数，本仓据此让提示词段常驻、`text` 按开关求值。
-- **`sessionController.selectModel`**（`@deepseek-ai/dsh-api-session-controller` 的 `src/types/commands.ts`）：会话级模型选择生效——与 UI 选择器同一链路（落 `model/selection` 成投影 `pending`），返回值带 `{ selected }`；失败**抛 `RemoteError`**（子智能体持有会话 `session/agent-busy`、模型不支持所选档位 `session/model-unavailable`），本仓文案原样透传。
+- **`sessionController.selectModel`**（`DSH/packages/api/session-controller/src/commands.ts`）：会话级模型选择生效——与 UI 选择器同一链路（落 `model/selection` 成投影 `pending`），返回值带 `{ selected }`；失败**抛 `RemoteError`**（子智能体持有会话 `session/agent-busy`、模型不支持所选档位 `session/model-unavailable`），本仓文案原样透传。
 - **`sessionProjections`**：同上一节，自调的查询侧按同一条路由回落链取当前路由。

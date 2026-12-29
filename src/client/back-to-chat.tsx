@@ -14,7 +14,7 @@ import { createFloatingButton } from '@/client/floating-button'
 import type { FloatingButton } from '@/client/floating-button'
 import { PLUGIN_NAME } from '@/shared/constants'
 import { findChatTab, inspect, readStoredViewId, type BackTarget, IDLE_VIEW } from '@/client/session-view'
-import { sessionStatusInject } from '@/client/session-status-inject'
+import { sessionStatusInject, sessionStatusServiceKey, type SessionStatusSource } from '@/client/session-status-inject'
 
 const CHAT_VIEW_ID = 'chat'
 
@@ -44,6 +44,7 @@ export function applyBackToChat(ctx: ClientContext, local: LocalSettings): Float
     let target: BackTarget | null = null
     let uiSession: UiSession | null = null
     let sessions: ISessions | null = null
+    let statuses: SessionStatusSource | null = null
 
     const button = createFloatingButton('back-to-chat', {
         icon: <BackToChatIcon base={IconChevronLeftOutlineRegular({ size: 14 })} />,
@@ -74,9 +75,9 @@ export function applyBackToChat(ctx: ClientContext, local: LocalSettings): Float
     }
 
     const syncStatus = (): void => {
-        const { target: next, view } = uiSession === null || sessions === null
+        const { target: next, view } = uiSession === null || sessions === null || statuses === null
             ? { target: null, view: IDLE_VIEW }
-            : inspect(uiSession, sessions)
+            : inspect(uiSession, sessions, statuses)
         target = next
         const label = t(view.titleKey, view.params)
         const title = view.sessionTitle === undefined ? label : `${label} · ${view.sessionTitle}`
@@ -111,9 +112,10 @@ export function applyBackToChat(ctx: ClientContext, local: LocalSettings): Float
         child.effect(function* () {
             uiSession = child.get('uiSession') as UiSession
             sessions = child.get('sessions') as ISessions
+            statuses = child.get(sessionStatusServiceKey()) as SessionStatusSource
             const offCurrent = uiSession.adapter.current.subscribe(syncStatus)
             yield offCurrent
-            const offStatus = uiSession.sessionStatus.subscribe(syncStatus)
+            const offStatus = statuses.subscribe(syncStatus)
             yield offStatus
             const offList = sessions.list.subscribe(syncStatus)
             yield offList
