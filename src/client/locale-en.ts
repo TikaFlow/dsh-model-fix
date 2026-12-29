@@ -83,12 +83,15 @@ export const en: Record<CardKey, string> = {
     verifyTabModels: 'Model list',
     verifyTabRecords: 'Test log',
     verifyQuota: 'Testing sends real requests and may use a small amount of your quota.',
+    verifyTooMany: 'You can test at most {limit} models at a time. Select fewer and try again.',
     verifyGo: 'Test',
     verifyStop: 'Stop',
     // Group select-all wording mirrors the official "Fetch available models" fetchSelectAll / fetchDeselectAll
     verifySelectAll: 'Select all',
     verifyDeselectAll: 'Deselect all',
     verifyEmpty: 'No models yet. Add models on the Models settings page first.',
+    verifyCatalogLoading: 'Loading model catalog…',
+    verifyCatalogFailed: 'Failed to load the model catalog. Try again later.',
     recordsEmpty: 'No records',
     // Per-line log copy: provider-level failures carry no model/effort (not a per-model issue).
     // Levels are colon-separated rather than slash-separated — model ids themselves contain slashes (e.g. z-ai/glm-5)

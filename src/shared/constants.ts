@@ -59,3 +59,6 @@ export const MAX_ATTEMPTS = 3
 
 /** 写回端点的等待上限（毫秒，跨半共享）：宿主 `rpc.call` 自身无计时器，不给就有永久占着卡片占用态的挂死路径（取舍见 docs/decisions-config.md「写回端点」） */
 export const WRITEBACK_MS = 10_000
+
+/** 验证请求模型数上限（浏览器半预检、Node 半硬闸） */
+export const VERIFY_MAX_PROBES = 200

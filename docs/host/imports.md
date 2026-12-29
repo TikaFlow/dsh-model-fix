@@ -66,6 +66,7 @@ typecheck 抓不到、须人工复核的四类（逐条登记在所属分片，�
 | 复制位置 | 替代的宿主类型 | 0.3.0-rc.1 实际来源 |
 | --- | --- | --- |
 | `src/client/effort.ts` `EffortCatalogGroup` | `ModelProviderGroup` | `@deepseek-ai/dsh-api-settings-controller/types`（不在 peer 清单，不新增依赖） |
+| `src/client/catalog-scope.ts` `CatalogResponse` / `RemoteFace` / `CatalogHostView` | `RemoteResult<ModelCatalog>` / `ctx.remote` / `ctx.remote.models.catalog()` | `@deepseek-ai/dsh-typert-protocol`、`@deepseek-ai/dsh-api-settings-controller/types`、`@deepseek-ai/dsh-api-remotes/client`（不在 peer 清单） |
 | `src/client/memory-listener.ts` `ModelSelectionView` | `ModelSelectionProjection` | `@deepseek-ai/dsh-agent/types`（包根会顶掉浏览器半 `ctx.sessions` 增补） |
 | `src/client/session-status-inject.ts` `SessionStatusSource` | `UiSessionStatus` 服务 | `@deepseek-ai/dsh-client-ui-session-status/client`（只注入服务键，不引包） |
 

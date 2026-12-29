@@ -4,6 +4,7 @@ import type { PluginConfig } from '@/shared/types'
 import { isPlainObject, providersOf } from '@/shared/types'
 import { EFFORT_LEVELS } from '@/shared/constants'
 import { CONFIG_VERSION, DEFAULT_CONFIG, FIELD_KEYS, COMPAT_KEYS, parseSnapshot, versionKey } from '@/shared/config-schema'
+import type { EffortCatalogGroup } from '@/client/effort'
 
 export const VERSION_KEY = versionKey(CONFIG_VERSION)
 
@@ -139,8 +140,8 @@ export function verifyKey(provider: string, model: string): string {
     return JSON.stringify([provider, model])
 }
 
-/** 候选遍历的唯一实现（验证与探测共用）：保持录入顺序；提供方非对象、无 models 数组、模型无 id 的行一律跳过 */
-function candidatesOf(user: unknown, keep: (provider: string, candidate: VerifyCandidate) => boolean): VerifyCandidate[] {
+/** 从 `llm-pi-ai` user 层拍候选（探测用） */
+export function verifyCandidatesOf(user: unknown): VerifyCandidate[] {
     const candidates: VerifyCandidate[] = []
     for (const [provider, entry] of Object.entries(providersOf(user) ?? {})) {
         if (!isPlainObject(entry) || !Array.isArray(entry.models)) continue
@@ -149,16 +150,40 @@ function candidatesOf(user: unknown, keep: (provider: string, candidate: VerifyC
             const declared = isPlainObject(model.reasoningEfforts) ? model.reasoningEfforts : undefined
             // 档位取配置里的键（即模型页送出、宿主校验的那个 id），并按规范次序归一
             const efforts = declared === undefined ? [] : EFFORT_LEVELS.filter((level) => Object.hasOwn(declared, level))
-            const candidate: VerifyCandidate = { provider, model: model.id, efforts: [...efforts] }
-            if (keep(provider, candidate)) candidates.push(candidate)
+            candidates.push({ provider, model: model.id, efforts: [...efforts] })
         }
     }
     return candidates
 }
 
-/** 从 `llm-pi-ai` 的 user 层拍全量候选清单，验证与探测共用 */
-export function verifyCandidatesOf(user: unknown): VerifyCandidate[] {
-    return candidatesOf(user, () => true)
+/** 从宿主全量目录拍候选（验证用），补 failures 提供方的 user 层模型 */
+export function verifyCandidatesOfCatalog(
+    groups: readonly EffortCatalogGroup[],
+    failures: readonly { readonly id: string }[] = [],
+    user?: unknown,
+): VerifyCandidate[] {
+    const candidates: VerifyCandidate[] = []
+    for (const group of groups) {
+        for (const { id: model, reasoning } of group.models) {
+            const declared = reasoning?.efforts
+            const efforts = declared === undefined
+                ? []
+                : EFFORT_LEVELS.filter((level) => declared.some((effort) => effort.id === level))
+            candidates.push({ provider: group.id, model, efforts })
+        }
+    }
+    if (failures.length > 0 && user !== undefined) {
+        const failed = new Set(failures.map((entry) => entry.id))
+        const seen = new Set(candidates.map((candidate) => verifyKey(candidate.provider, candidate.model)))
+        for (const candidate of verifyCandidatesOf(user)) {
+            if (!failed.has(candidate.provider)) continue
+            const key = verifyKey(candidate.provider, candidate.model)
+            if (seen.has(key)) continue
+            seen.add(key)
+            candidates.push(candidate)
+        }
+    }
+    return candidates
 }
 
 /** 「未填充」判据：无档位声明，或只声明了 `off` */
@@ -208,4 +233,9 @@ export function toggleGroupPicks(picked: ReadonlySet<string>, models: readonly V
         else next.add(key)
     }
     return next
+}
+
+export function prunePicks(picked: ReadonlySet<string>, candidates: readonly VerifyCandidate[]): Set<string> {
+    const keys = new Set(candidates.map((candidate) => verifyKey(candidate.provider, candidate.model)))
+    return new Set([...picked].filter((key) => keys.has(key)))
 }

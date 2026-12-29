@@ -1,4 +1,4 @@
-/** src/client/model.ts 纯映射层用例：解码（只读 version-8，非法/缺失回默认）、组总控/单格语义、排除列表增删与命中判定、脏检测、快照规范化、验证候选拍取、目标收敛与分组全选、探测档位「未填充」判据与七档展开 */
+/** src/client/model.ts 纯映射层用例：解码（只读 version-8，非法/缺失回默认）、组总控/单格语义、排除列表增删与命中判定、脏检测、快照规范化、验证候选拍取（llm-pi-ai 与宿主全量目录）、目标收敛与分组全选、探测档位「未填充」判据与七档展开 */
 
 import { check, stable } from '@test/helper'
 import { DEFAULT_CONFIG as DEFAULT_FLAGS, toStored } from '@/shared/config-schema'
@@ -16,11 +16,13 @@ import {
     masterValue,
     probeTargetsOf,
     providerIdsOf,
+    prunePicks,
     removeExclude,
     resolveHits,
     toggleCell,
     toggleGroupPicks,
     verifyCandidatesOf,
+    verifyCandidatesOfCatalog,
     verifyKey,
     verifyTargets,
     GROUP_KEYS,
@@ -300,7 +302,7 @@ export function run(): void {
     check('isDirty efforts 变化不标脏', isDirty({ ...DEFAULT_FLAGS, efforts: { a: { m: 'high' } } }, DEFAULT_FLAGS) === false)
     // followParent 是「用户体验」组的一行，随 GROUPS 遍历一并比较
     check('isDirty userExperience.followParent 不同即为脏', isDirty({ ...DEFAULT_FLAGS, userExperience: { ...DEFAULT_FLAGS.userExperience, followParent: true } }, DEFAULT_FLAGS) === true)
-    // ---------- 验证候选：与 providerIdsOf 同源，档位取 reasoningEfforts 的键并按 EFFORT_LEVELS 归一 ----------
+    // ---------- llm-pi-ai 候选（探测用）：与 providerIdsOf 同源，档位取 reasoningEfforts 的键并按 EFFORT_LEVELS 归一 ----------
     const verifyUser = {
         providers: {
             'acme-gateway': { models: [
@@ -329,6 +331,52 @@ export function run(): void {
     for (const junk of [undefined, null, 42, 'x', [], {}, { providers: 'x' }, { providers: [] }, { providers: { p: 'x' } }, { providers: { p: { models: {} } } }]) {
         check(`verifyCandidatesOf 垃圾输入返回空 ${stable(junk)}`, verifyCandidatesOf(junk).length === 0, junk)
     }
+    const catalog = [
+        { id: 'deepseek-account', name: 'DeepSeek 账号', models: [
+            { id: 'deepseek-v4-pro', name: 'Pro', reasoning: { efforts: [{ id: 'high' }, { id: 'off' }] } },
+        ] },
+        { id: 'acme-gateway', name: 'Acme', models: [
+            { id: 'z-ai/glm-5', name: 'GLM', reasoning: { efforts: [{ id: 'turbo' }, { id: 'low' }, { id: 'off' }] } },
+            { id: 'no-efforts', name: 'Plain' },
+        ] },
+    ]
+    const catalogRows = [
+        { provider: 'deepseek-account', model: 'deepseek-v4-pro', efforts: ['off', 'high'] },
+        { provider: 'acme-gateway', model: 'z-ai/glm-5', efforts: ['off', 'low'] },
+        { provider: 'acme-gateway', model: 'no-efforts', efforts: [] },
+    ]
+    check(
+        'verifyCandidatesOfCatalog 按宿主目录顺序拍全量候选并归一档位',
+        stable(verifyCandidatesOfCatalog(catalog)) === stable(catalogRows),
+        verifyCandidatesOfCatalog(catalog),
+    )
+    check('verifyCandidatesOfCatalog 空目录得空', verifyCandidatesOfCatalog([]).length === 0)
+    const fallbackUser = { providers: {
+        'broken-p': { models: [{ id: 'm1', reasoningEfforts: { low: 'low' } }, { id: 'm2' }] },
+        'acme-gateway': { models: [{ id: 'stale-only' }] },
+    } }
+    const failures = [{ id: 'broken-p', name: 'Broken', message: 'down' }]
+    check(
+        'verifyCandidatesOfCatalog 为 failures 提供方补 user 层模型',
+        stable(verifyCandidatesOfCatalog(catalog, failures, fallbackUser)) === stable([
+            ...catalogRows,
+            { provider: 'broken-p', model: 'm1', efforts: ['low'] },
+            { provider: 'broken-p', model: 'm2', efforts: [] },
+        ]),
+    )
+    check('verifyCandidatesOfCatalog 非 failures 提供方不补',
+        stable(verifyCandidatesOfCatalog(catalog, [], fallbackUser)) === stable(catalogRows))
+    const overlapCatalog = [...catalog, { id: 'broken-p', name: 'Broken', models: [
+        { id: 'm1', name: 'M1', reasoning: { efforts: [{ id: 'off' }, { id: 'high' }] } },
+    ] }]
+    check(
+        'verifyCandidatesOfCatalog 目录与 user 层重叠时按目录去重',
+        stable(verifyCandidatesOfCatalog(overlapCatalog, failures, fallbackUser)) === stable([
+            ...catalogRows,
+            { provider: 'broken-p', model: 'm1', efforts: ['off', 'high'] },
+            { provider: 'broken-p', model: 'm2', efforts: [] },
+        ]),
+    )
     // ---------- 选择键：模型 id 含 '/' 也不能与拼接方案撞车 ----------
     check('verifyKey 二元组序列化', verifyKey('a', 'x/y') === '["a","x/y"]')
     check('verifyKey 不同提供方的同名模型互不相同', verifyKey('a', 'm') !== verifyKey('b', 'm'))
@@ -369,7 +417,9 @@ export function run(): void {
         [...completed],
     )
     check('toggleGroupPicks 不改入参', partial.size === 2 && !partial.has(acmeKeyB))
-    // ---------- 探测候选：与验证同源（全量清单）；「未填充」只是快捷勾选的筛子 ----------
+    check('prunePicks 剔除候选中已不存在的勾选',
+        stable([...prunePicks(new Set([acmeKeyA, labKey, '["gone","m"]']), candidates)]) === stable([acmeKeyA, labKey]))
+    // ---------- 探测候选：取 llm-pi-ai user 层全量清单；「未填充」只是快捷勾选的筛子 ----------
     const probeUser = {
         providers: {
             // 三种档位形态：无声明（未填充）、只有 off（同样算未填充）、有其它档位（已填充）

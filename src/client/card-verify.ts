@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { TerminalBlockLabels } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { errorText } from '@/shared/errors'
+import { VERIFY_MAX_PROBES } from '@/shared/constants'
 import type { VerifyProgressUpdate, VerifySummary } from '@/shared/verify-progress'
-import { toggleGroupPicks, verifyTargets } from '@/client/model'
+import { prunePicks, toggleGroupPicks, verifyTargets } from '@/client/model'
 import type { VerifyCandidate } from '@/client/model'
 import { truncateMessage } from '@/client/card-notice'
 import type { CardBusy } from '@/client/card-notice'
@@ -17,7 +18,7 @@ interface VerifyRunOptions {
     /** 卡片的全局占用态：发起前置位、收尾清空，与其余写操作互斥 */
     busy: CardBusy
     setBusy: (busy: CardBusy) => void
-    /** 验证候选（与提供方 id 同源的那份），发跑时收敛成请求计划 */
+    /** 验证候选，发跑时收敛成请求计划 */
     candidates: readonly VerifyCandidate[]
     /** 发起一轮验证（Node 半经进度流回帧）；返回 undefined = 被中止 */
     verifyModels: (targets: ReturnType<typeof verifyTargets>, onFrame: (frame: VerifyProgressUpdate) => void, signal: AbortSignal) => Promise<VerifySummary | undefined>
@@ -42,6 +43,8 @@ export function useVerifyRun(options: VerifyRunOptions) {
         () => ({ ...terminalLabelsOf(t), done: stopped ? t('verifyStopped') : t('terminalDone') }),
         [t, stopped],
     )
+    // 目录刷新后剔除失效勾选
+    const validPicked = useMemo(() => prunePicks(picked, candidates), [picked, candidates])
 
     // 弹层自身已含 warn 提示与确认键，构成自确认，不叠二次确认弹层
     const onOpen = () => {
@@ -50,6 +53,8 @@ export function useVerifyRun(options: VerifyRunOptions) {
     }
     const run = () => {
         if (options.busy !== null) return
+        const targets = verifyTargets(candidates, validPicked)
+        if (targets.length > VERIFY_MAX_PROBES || targets.length === 0) return
         // 每次发起都清空记录，免得上一轮的残留行混进这一轮
         setLines([])
         setTotal(0)
@@ -58,7 +63,7 @@ export function useVerifyRun(options: VerifyRunOptions) {
         options.setBusy('verify')
         const controller = new AbortController()
         abort.current = controller
-        verifyModels(verifyTargets(candidates, picked), (frame) => {
+        verifyModels(targets, (frame) => {
             if (frame.type === 'opened') {
                 setTotal(frame.total)
                 return
@@ -113,14 +118,15 @@ export function useVerifyRun(options: VerifyRunOptions) {
     }
     // 分组全选：点击方向与按钮文案同走 groupAllPicked（判据只此一处）
     const toggleGroup = (models: readonly VerifyCandidate[]) => {
-        setPicked((current) => toggleGroupPicks(current, models))
+        setPicked(toggleGroupPicks(validPicked, models))
     }
     // 全列表「全选 / 取消全选」
     const toggleAll = () => {
-        setPicked((current) => toggleGroupPicks(current, candidates))
+        setPicked(toggleGroupPicks(validPicked, candidates))
     }
     return {
-        open, picked, lines, total, done, running: options.busy === 'verify',
+        open, picked: validPicked, lines, total, done, running: options.busy === 'verify',
+        tooMany: verifyTargets(candidates, validPicked).length > VERIFY_MAX_PROBES,
         terminalLabels, onOpen, run, stop, close, togglePick, toggleGroup, toggleAll,
     }
 }

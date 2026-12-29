@@ -47,6 +47,7 @@
 - 投影 `modelSelection`（schema 为 provider / model / reasoningEffort）：**wire 视图 `next = state.pending ?? state.lastUsed`**；face 身份稳定、永不为 undefined。
 - `ctx.modelDirectories`（`ModelDirectoryResolver`）：`directoryFor(sessionId)` **对未知 id 显式抛错**（与 sessions.binding 相反，记忆链路 try/catch 依赖两者各自口径）。
 - `ModelDirectory`：`store / load() / select(selection)（失败写 `status='error'` 并返回原始失败，不抛）/ assertAvailable`（抛 `model selection is unavailable for addressed subagent sessions`）。目录只用于写入/恢复侧，失效清理走 `ctx.llm` 清单。
+- **全量目录**：`inject` 含 `remote` 与 models 键（`0.4.0-alpha.1` 起 `remote:models`，旧版 `remote.models`，未知按点号键）后直连 `ctx.remote.models.catalog()`。
 
 ## layout：中心面板选择（返回对话按钮）
 

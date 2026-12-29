@@ -28,6 +28,10 @@ interface DiagnoseDialogProps {
     descriptionKey: CardKey
     /** 额度提示（选项卡行之上，对两页都成立） */
     quotaKey: CardKey
+    /** 超出上限时替代额度提示并禁用发起键 */
+    limitNotice?: string
+    /** 空列表提示覆盖（如目录加载中/失败） */
+    emptyNotice?: string
     modelsTabKey: CardKey
     recordsTabKey: CardKey
     listEmptyKey: CardKey
@@ -116,7 +120,7 @@ export function DiagnoseDialog(props: DiagnoseDialogProps) {
                     <Button
                         variant="outline"
                         className="dsh-mf-warn"
-                        disabled={props.running ? false : !props.idle || props.picked.size === 0}
+                        disabled={props.running ? false : !props.idle || props.picked.size === 0 || props.limitNotice !== undefined}
                         onClick={() => {
                             if (props.running) props.onStop()
                             else props.onRun()
@@ -129,7 +133,9 @@ export function DiagnoseDialog(props: DiagnoseDialogProps) {
             }
         >
             <div className="dsh-mf-verifyBody">
-                <p className="dsh-mf-verifyQuota">{t(props.quotaKey)}</p>
+                <p className={props.limitNotice === undefined ? 'dsh-mf-verifyQuota' : 'dsh-mf-verifyQuota dsh-mf-warn'}>
+                    {props.limitNotice ?? t(props.quotaKey)}
+                </p>
                 <div className="dsh-mf-verifyTabsRow">
                     <div className="dsh-mf-verifyTabs" role="tablist" aria-label={t(props.titleKey)}>
                         {tabs.map((row, index) => {
@@ -179,7 +185,7 @@ export function DiagnoseDialog(props: DiagnoseDialogProps) {
                     hidden={tab !== 'models'}
                 >
                     {groups.length === 0 ? (
-                        <p className="dsh-mf-verifyEmpty" role="status">{t(props.listEmptyKey)}</p>
+                        <p className="dsh-mf-verifyEmpty" role="status">{props.emptyNotice ?? t(props.listEmptyKey)}</p>
                     ) : (
                         <ul className="dsh-mf-verifyList">
                             {groups.map((group) => [

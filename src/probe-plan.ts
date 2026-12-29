@@ -1,4 +1,5 @@
 import { LEVELS } from '@/constants'
+import { VERIFY_MAX_PROBES } from '@/shared/constants'
 import type { VerifyProbe } from '@/shared/verify-progress'
 import { isPlainObject } from '@/shared/types'
 
@@ -21,7 +22,7 @@ interface ProbeLimits {
 }
 
 /** 验证的配额：每模型一条请求（不带档位参数），请求数即勾选模型数，封顶 200（超出即拒绝，用户可减少勾选重来） */
-export const VERIFY_LIMITS: ProbeLimits = { maxProbes: 200, maxModels: Number.POSITIVE_INFINITY }
+export const VERIFY_LIMITS: ProbeLimits = { maxProbes: VERIFY_MAX_PROBES, maxModels: Number.POSITIVE_INFINITY }
 /** 探测档位的配额：全量展开为「模型数 × 至多 7 档」（off 仅当模型已声明时才探测），故模型数封顶 200（至多 1400 次最小请求） */
 export const PROBE_LIMITS: ProbeLimits = { maxProbes: 1400, maxModels: 200 }
 

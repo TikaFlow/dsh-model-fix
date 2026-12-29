@@ -19,6 +19,7 @@
 ## 验证
 
 - **只读诊断、只由用户主动发起、结果即用即弃**：不写 settings、不占事件流守卫、不进配置键。
+- **候选源**：验证取 `ctx.remote.models.catalog()` 全量目录，并为 `failures` 提供方补 `llm-pi-ai` 已配置模型；探测因写回只取 `llm-pi-ai` user 层。
 - **只判「适配器是否开始产出内容块」**（`block-start`）：首个即成功立即中断；每模型只发一次不带 `reasoningEffort` 的请求。
 - **短路只一条判据：能断定后续必然失败才短**，两级。provider 级：端点不可达 / 凭据无效 / 本组首个请求超时（记 `timeout` 不记 `unreachable`）。模型级只对逐档请求。
 

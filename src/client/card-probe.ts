@@ -45,7 +45,7 @@ export function useProbeRun(options: ProbeRunOptions) {
         () => ({ ...terminalLabelsOf(t), done: stopped ? t('verifyStopped') : t('terminalDone') }),
         [t, stopped],
     )
-    // 候选清单（与验证同源），发跑时冻结
+    // 候选清单，发跑时冻结
     const candidates = useMemo(
         () => verifyCandidatesOf(options.user),
         [options.user],

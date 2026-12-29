@@ -83,6 +83,7 @@ export const zh: Record<CardKey, string> = {
     verifyTabModels: '模型列表',
     verifyTabRecords: '测试记录',
     verifyQuota: '测试会发起真实请求，可能消耗少量额度。',
+    verifyTooMany: '一次最多测试 {limit} 个模型，请减少勾选后重试。',
     verifyGo: '测试',
     verifyStop: '停止',
     // 分组全选文案照官方「获取可用模型」的 fetchSelectAll / fetchDeselectAll
@@ -147,6 +148,8 @@ export const zh: Record<CardKey, string> = {
     terminalCopied: '复制成功',
     terminalNoOutput: '无输出',
     verifyEmpty: '暂无模型，请先在「模型」设置中添加模型。',
+    verifyCatalogLoading: '正在加载模型目录…',
+    verifyCatalogFailed: '模型目录加载失败，请稍后重试。',
     recordsEmpty: '暂无记录',
     clearEffortsTitle: '清空推理级别记忆',
     clearEffortsConfirm: '关闭后不再记住新的推理级别，已记住的仍会自动恢复。是否现在清空这些已记住的级别？',

@@ -23,10 +23,11 @@ import {
     removeExclude,
     resolveHits,
     toggleCell,
-    verifyCandidatesOf,
+    verifyCandidatesOfCatalog,
     TILE_ORDER,
 } from '@/client/model'
 import type { Flags, Group, RowKey } from '@/client/model'
+import type { CatalogScope } from '@/client/catalog-scope'
 import type { LocalFlagId, LocalSettings } from '@/client/local-settings'
 import { LOCAL_FLAG_IDS } from '@/client/local-settings'
 import { ExcludesTile, GroupTile, LocalTile } from '@/client/tile'
@@ -37,6 +38,7 @@ import { ProbeDialog } from '@/client/probe-dialog'
 import type { RpcCarrier } from '@/client/rpc-carrier'
 import { errorText } from '@/shared/errors'
 import { DEFAULT_CONFIG, toStored } from '@/shared/config-schema'
+import { VERIFY_MAX_PROBES } from '@/shared/constants'
 import type { CardBusy, Notice } from '@/client/card-notice'
 import { catalogFreshnessText, isWritebackTimeout, truncateMessage } from '@/client/card-notice'
 import { useVerifyRun } from '@/client/card-verify'
@@ -52,6 +54,8 @@ export interface CardProps extends Omit<RpcCarrier, 'reportLocale'> {
     local: LocalSettings
     /** 宿主 llm-pi-ai 命名空间：只取 snapshot.user 的提供方 id，判定排除项是否命中 */
     providersScope: DecodedScope<readonly unknown[]>
+    /** 宿主全量模型目录 */
+    catalogScope: CatalogScope
     /** 初始折叠态：详情席位与选项卡席默认展开；模型页 footer 席不传即默认收起。同时决定保存成功后是否自动收起 */
     defaultOpen?: boolean
     /** 是否允许点 header 折叠整卡：输入框弹层传 false（面板尺寸固定，折叠会让面板内容与指针下的尺寸脱钩） */
@@ -67,13 +71,19 @@ export function Card(props: CardProps) {
     const localFlags = useSyncExternalStore(local.subscribe, local.getSnapshot, local.getSnapshot)
     const providersScope = props.providersScope
     const providersSnap = useSyncExternalStore(providersScope.subscribe, providersScope.getSnapshot, providersScope.getSnapshot)
+    const catalogScope = props.catalogScope
+    const catalogSnap = useSyncExternalStore(catalogScope.subscribe, catalogScope.getSnapshot, catalogScope.getSnapshot)
     const providerIds = useMemo(
         () => providerIdsOf(providersSnap.status === 'ready' ? providersSnap.user : undefined),
         [providersSnap],
     )
     const verifyCandidates = useMemo(
-        () => verifyCandidatesOf(providersSnap.status === 'ready' ? providersSnap.user : undefined),
-        [providersSnap],
+        () => verifyCandidatesOfCatalog(
+            catalogSnap.groups,
+            catalogSnap.failures,
+            providersSnap.status === 'ready' ? providersSnap.user : undefined,
+        ),
+        [catalogSnap, providersSnap],
     )
     // draft === null 表示未编辑、跟随已存值；首次点击即冻结当前显示值为草稿
     const [draft, setDraft] = useState<Flags | null>(null)
@@ -404,7 +414,7 @@ export function Card(props: CardProps) {
                         type="button"
                         className="dsh-mf-discard dsh-mf-warn"
                         disabled={!ready || configLocked}
-                        onClick={verify.onOpen}
+                        onClick={() => { catalogScope.refresh(); verify.onOpen() }}
                     >
                         {t('verify')}
                     </button>
@@ -465,9 +475,12 @@ export function Card(props: CardProps) {
                 titleKey="verifyTitle"
                 descriptionKey="verifyDesc"
                 quotaKey="verifyQuota"
+                limitNotice={verify.tooMany ? t('verifyTooMany', { limit: String(VERIFY_MAX_PROBES) }) : undefined}
                 modelsTabKey="verifyTabModels"
                 recordsTabKey="verifyTabRecords"
                 listEmptyKey="verifyEmpty"
+                emptyNotice={catalogSnap.status === 'error' ? t('verifyCatalogFailed')
+                    : catalogSnap.status === 'loading' ? t('verifyCatalogLoading') : undefined}
                 terminalCwdKey="verify"
                 terminalCommandKey="verifyCommand"
                 runKey="verifyGo"

@@ -30,6 +30,7 @@ import { decodeSection } from '@/client/model'
 import type { Flags } from '@/client/model'
 import { createLocalSettings, seedLocalSettings } from '@/client/local-settings'
 import { makeScope, type DecodedScope } from '@/client/scope'
+import { makeDeferredCatalogScope } from '@/client/catalog-scope'
 import { applySlotVisibility } from '@/client/visibility'
 import { applyFloatingButtons } from '@/client/floating-buttons'
 import { applyBackToChat } from '@/client/back-to-chat'
@@ -55,6 +56,7 @@ export function apply(ctx: ClientContext): void {
             makeScope(configForms.get(MODEL_FIX_NS), decodeSection),
             makeScope(configForms.get(PI_AI_NS), () => PROVIDERS_VIEW),
             makeScope(configForms.get(HOST_MODEL_SELECTION_NS), decodeHostModelSelection),
+            makeDeferredCatalogScope(child),
             rpc,
         )
     })
@@ -66,12 +68,13 @@ function boot(
     scope: DecodedScope<Flags>,
     providersScope: DecodedScope<readonly unknown[]>,
     hostModelScope: DecodedScope<HostModelSelectionView>,
+    catalogScope: ReturnType<typeof makeDeferredCatalogScope>,
     rpc: ClientConnectionRpc,
 ): void {
     // 词典注册返回 disposer；经 effect 挂载，卸载/HMR 时自动撤销
     ctx.effect(() => ctx.locale.register(CARD_NS, { zh, en }), `${name}: 卡片词典`)
     // scope 的 form 订阅释放挂入本 fiber
-    ctx.effect(() => () => { scope.dispose(); providersScope.dispose(); hostModelScope.dispose() }, `${name}: 设置作用域 释放`)
+    ctx.effect(() => () => { scope.dispose(); providersScope.dispose(); hostModelScope.dispose(); catalogScope.dispose() }, `${name}: 设置作用域 释放`)
     // 必须最先建、最先播种，否则首帧按默认值装卸 UI 再被播种结果抖一下
     const local = createLocalSettings()
     seedLocalSettings(scope, local)
@@ -83,6 +86,7 @@ function boot(
         scope,
         local,
         providersScope,
+        catalogScope,
         forceUpdate,
         restoreModels,
         catalogFreshness,

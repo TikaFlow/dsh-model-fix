@@ -36,7 +36,7 @@
 - 两个执行器带桩全链路（进度帧序列、`skipped`、`done ≤ total` 不变量、早停不发终帧、中止不入账也不短路、未开跑的组不进汇报、探测预声明→收敛写回与终帧统计）。
 - `probeOnce` 超时兜底（`timeoutMs` / `graceMs` 可选参数传小值毫秒级验证）、守卫、`rpc-route` 纯信封 + node:http 桩、`rpc` 进度流（标准 `Request`/`Response` 驱动）、`refresh` 卸载清理（替换全局 `fetch` 桩）。
 - `fix` / `probeAndFill` 编排 + `test/ctx.ts` 常驻内存 settings 桩（`noPlugin` 模拟自有段未登记、`mutateCalls` 逐次记守卫状态）。
-- 浏览器半纯映射层（含 `isUnfilled` 与至多七档展开）。
+- 浏览器半纯映射层（含 `isUnfilled`、至多七档展开、目录候选补全与去重）与 `catalog-scope` 零 ctx 桩用例。
 
 浏览器组件与真实 fs / 网络不进 `test/`（两个执行器只依赖注入的 `llm.stream`）。
 
