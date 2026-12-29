@@ -77,13 +77,13 @@ export const zh: Record<CardKey, string> = {
     restoreFailed: '恢复失败：{message}。',
     // 写回共用：超时只说明没等到结果，写回可能已生效
     writebackTimeout: '等待超时，未收到结果（写回可能已生效）',
-    verify: '验证模型',
-    verifyTitle: '选择要验证的模型',
-    verifyDesc: '对选中的模型发起请求，确认模型是否可用；验证所耗时间随模型数量增加。',
+    verify: '测试模型',
+    verifyTitle: '选择要测试的模型',
+    verifyDesc: '对选中的模型发起请求，确认模型是否可用；测试所耗时间随模型数量增加。',
     verifyTabModels: '模型列表',
-    verifyTabRecords: '验证记录',
-    verifyQuota: '验证会发起真实请求，可能消耗少量额度。',
-    verifyGo: '验证',
+    verifyTabRecords: '测试记录',
+    verifyQuota: '测试会发起真实请求，可能消耗少量额度。',
+    verifyGo: '测试',
     verifyStop: '停止',
     // 分组全选文案照官方「获取可用模型」的 fetchSelectAll / fetchDeselectAll
     verifySelectAll: '全选',
@@ -105,14 +105,14 @@ export const zh: Record<CardKey, string> = {
     verifyOutAborted: '已中止，未得出结论',
     verifyOutOther: '不可用',
     verifyStopped: '已停止',
-    verifyStoppedLine: '已停止，本轮不再继续验证。',
-    // 收尾统计统一为「共验证 n 个模型，可用 [x/y] 个模型」，n 取 tested（勾选去重数），
+    verifyStoppedLine: '已停止，本轮不再继续测试。',
+    // 收尾统计统一为「共测试 n 个模型，可用 [x/y] 个模型」，n 取 tested（勾选去重数），
     // x 取实际可用数，y 取勾选模型数。模型数一律取 tested（计划里的去重模型数），
     // 不用 report.models（它只含可用模型数，全失败的模型不计入，会让总数小于用户勾选数）
-    verifyDoneModels: '共验证 {tested} 个模型，可用 [{models}/{tested}] 个模型',
-    verifyFailed: '验证失败：{message}',
+    verifyDoneModels: '共测试 {tested} 个模型，可用 [{models}/{tested}] 个模型',
+    verifyFailed: '测试失败：{message}',
     // 收尾末行：逐条记录只交代过程，不交代「总共怎么样」，否则用户只能自己数末行才知道结论
-    verifyFinished: '验证结束：{result}',
+    verifyFinished: '测试结束：{result}',
     // 探测档位：跑完按「自动写入」开关决定要不要把档位按结论补进模型配置（默认写、不询问）
     probe: '探测档位',
     probeTitle: '选择要探测的模型',

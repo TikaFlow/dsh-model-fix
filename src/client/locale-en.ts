@@ -77,13 +77,13 @@ export const en: Record<CardKey, string> = {
     restoreFailed: 'Restore failed: {message}.',
     // Shared by all three writebacks: a timeout only means no result arrived; the write itself may have landed
     writebackTimeout: 'timed out with no result (the write may still have taken effect)',
-    verify: 'Verify models',
-    verifyTitle: 'Choose models to verify',
-    verifyDesc: 'Each selected model gets a request to confirm the model is usable; verification takes longer with more models.',
+    verify: 'Test models',
+    verifyTitle: 'Choose models to test',
+    verifyDesc: 'Each selected model gets a request to confirm the model is usable; testing takes longer with more models.',
     verifyTabModels: 'Model list',
-    verifyTabRecords: 'Verification log',
-    verifyQuota: 'Verification sends real requests and may use a small amount of your quota.',
-    verifyGo: 'Verify',
+    verifyTabRecords: 'Test log',
+    verifyQuota: 'Testing sends real requests and may use a small amount of your quota.',
+    verifyGo: 'Test',
     verifyStop: 'Stop',
     // Group select-all wording mirrors the official "Fetch available models" fetchSelectAll / fetchDeselectAll
     verifySelectAll: 'Select all',
@@ -108,13 +108,13 @@ export const en: Record<CardKey, string> = {
     verifyOutOther: 'unavailable',
     verifyStopped: 'Stopped',
     verifyStoppedLine: 'Stopped; this run does not continue.',
-    // Closing stats are unified as "Verified n model(s), [x/y] model(s) usable", where n = tested
+    // Closing stats are unified as "Tested n model(s), [x/y] model(s) usable", where n = tested
     // (checked distinct models) and x = actually usable; the model count is always tested (distinct
     // models in the plan), not report.models (usable models only, which drops failed models)
-    verifyDoneModels: 'Verified {tested} model(s), [{models}/{tested}] model(s) usable',
-    verifyFailed: 'Verification failed: {message}',
+    verifyDoneModels: 'Tested {tested} model(s), [{models}/{tested}] model(s) usable',
+    verifyFailed: 'Testing failed: {message}',
     // Closing line: the per-probe log only narrates the run, so it never states the overall result
-    verifyFinished: 'Verification finished: {result}',
+    verifyFinished: 'Testing finished: {result}',
     // Probe efforts: whether the usable levels go back into the model config follows the auto-write
     // switch (on by default, no asking)
     probe: 'Probe efforts',
